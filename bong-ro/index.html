@@ -140,10 +140,11 @@ button{font-family:inherit;cursor:pointer}
 <div class="ov" id="ovMenu">
   <div class="card">
     <div class="logo">SIÊU SAO<br>BÓNG RỔ 2027</div>
-    <div class="sub">Đấu 1 chọi 1 nửa sân · giải đấu tự đặt tên</div>
-    <div class="lab">Cầu thủ của bạn</div>
+    <div class="sub">Nửa sân · 1 đấu 1 hoặc 5 đấu 5 · giải đấu tự đặt tên</div>
+    <div class="seg" id="segMode"><button data-v="1">1 đấu 1</button><button data-v="5">5 đấu 5</button></div>
+    <div class="lab" id="labMe">Cầu thủ của bạn</div>
     <div class="pp" id="ppMe"></div>
-    <div class="lab">Đối thủ (khi đấu với máy)</div>
+    <div class="lab" id="labOp">Đối thủ (khi đấu với máy)</div>
     <div class="pp" id="ppOp"></div>
     <div class="lab">Điểm thắng</div>
     <div class="seg" id="segWin"><button data-v="11" class="on">11 điểm</button><button data-v="21">21 điểm</button></div>
@@ -306,6 +307,25 @@ const HSTY = ["short", "afro", "buzz", "bald", "mohawk", "bun", "spiky", "short"
 const BANDC = ["#ffffff", "#111111", "#ff3b3b", "#ffd23b", "#38d17a", "#3b82f6", "#ff7ad9"];
 const SHOEC = ["#ffffff", "#111111", "#ff3b3b", "#ffd23b", "#38d17a", "#3b82f6", "#ff8a1a", "#b98cff"];
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// Dự bị: mỗi đội thêm 2 người để đủ đội hình 5v5
+(function addBench() {
+  const Rn = rng(20270101), SUR = ["Đinh", "Lưu", "Hứa", "Tăng", "Phó", "Văn", "Kha", "Lạc", "Doãn", "Bạch", "Từ", "Mạch", "Quan"];
+  const NICK = ["Mũi Tên", "Lá Chắn", "Gió Lốc", "Cát Bụi", "Sừng Tê", "Móng Vuốt", "Đá Cuội", "Nhịp Đập", "Ánh Chớp", "Chân Sáo", "Rễ Cây", "Búa Tạ", "Hạt Tiêu", "Lửa Trại", "Sóng Ngầm", "Mây Bay", "Bóng Đêm", "Cánh Diều", "Đuôi Én", "Thép Nguội", "Vó Ngựa", "Hải Đăng", "Núi Lửa", "Gấu Nâu", "Cú Mèo", "Tia Nắng"];
+  const TPL = { PG: [82, 78, 55, 88, 74, 45, 84, 1.86, "speed", "Hậu vệ dẫn bóng"], SG: [83, 79, 65, 85, 72, 52, 78, 1.94, "sniper", "Xạ thủ dự bị"], SF: [77, 78, 74, 82, 78, 64, 72, 2.01, "thief", "Cánh chăm chỉ"], PF: [66, 74, 80, 74, 80, 80, 62, 2.06, "reb", "Chuyên tranh bóng"], C: [55, 70, 82, 66, 82, 86, 54, 2.12, "wall", "Trụ cột dự bị"] };
+  let ni = 0;
+  TEAMS.forEach(t => {
+    const have = RAW.filter(r => r[2] === t.id).map(r => r[3]), need = ["PG", "SG", "SF", "PF", "C"].filter(x => !have.includes(x));
+    while (need.length < 2) need.push(["SF", "PF"][need.length]);
+    need.slice(0, 2).forEach(pos => {
+      const T = TPL[pos], v = x => clamp(Math.round(x + (Rn() - 0.5) * 10), 45, 92);
+      RAW.push([SUR[ni % SUR.length] + " " + NICK[ni], 2 + ((Rn() * 53) | 0), t.id, pos, Math.round((T[7] + (Rn() - 0.5) * 0.06) * 100) / 100, v(T[0]), v(T[1]), v(T[2]), v(T[3]), v(T[4]), v(T[5]), v(T[6]), 74 + ((Rn() * 9) | 0), T[8] + ":1", "#111", "#e0b088", T[9]]);
+      ni++;
+    });
+  });
+})();
+const POS_ORDER = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
+function teamFive(tid) { return DB.filter(d => d.t === tid).sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.o - a.o).slice(0, 5); }
+const teamOVR = tid => Math.round(teamFive(tid).reduce((a, d) => a + d.o, 0) / 5);
 let SEED = store.get("ss27_seed"); if (!SEED) { SEED = (Math.random() * 1e9) | 0; store.set("ss27_seed", SEED); }
 const DB = [], DBM = {}, ALLSTAR = { D: [], T: [] };
 function buildDB(seed) {
@@ -349,32 +369,51 @@ const DUNKER = d => d.s.d >= 88 || (d.bd.poster || 0) >= 2;
 function canDunk(S, i) { const p = S.p[i], d = S.def[i]; return !S.clr && dH(p) < 2.7 && DUNKER(d) && S.mode !== "contest"; }
 
 function mkP(x, z) { return { x, z, vx: 0, vz: 0, f: Math.PI, jy: 0, jv: 0, ch: 0, chg: false, cd: 0, bst: 0, stun: 0, pa: 0, pb: 0, pc: 0, sta: 100, dk: null, fall: 0 }; }
+// defs: mảng N cầu thủ; 1v1: [A, B]; 5v5: 5 người đội 0 rồi 5 người đội 1
 function newState(defs, first, target, mode) {
-  const S = { mode: mode || "game", sc: [0, 0], ps: first || 0, ph: "check", pt: 1.4, t: 0, clk: SHOT_CLOCK, clr: false, win: -1, wt: target || 11,
-    def: defs, b: { st: "held", h: 0, x: 0, y: 1, z: 1.5, vx: 0, vy: 0, vz: 0, lt: 0, g: 0, mb: 0 }, p: [mkP(0, 2), mkP(0, -2.6)],
-    shot: null, msg: "", mid: 0, gm: 0, fx: 0, fxt: "", adm: { green: false, stam: false, noclk: false, spd: 1 } };
+  const N = defs.length, five = N > 2;
+  const S = { mode: mode || "game", five, N, tm: defs.map((d, i) => five ? (i < 5 ? 0 : 1) : i), sc: [0, 0], ps: first || 0, ph: "check", pt: 1.4, t: 0, sclk: five ? 20 : SHOT_CLOCK, clk: SHOT_CLOCK, clr: false, win: -1, wt: target || 11,
+    def: defs, b: { st: "held", h: 0, x: 0, y: 1, z: 1.5, vx: 0, vy: 0, vz: 0, lt: 0, g: 0, mb: 0 }, p: defs.map(() => mkP(0, 0)), ctrl: [0, five ? 5 : 1],
+    shot: null, pass: null, msg: "", mid: 0, gm: 0, fx: 0, fxt: "", adm: { green: false, stam: false, noclk: false, spd: 1 } };
   setupCheck(S); return S;
 }
+const mates = (S, i) => S.p.map((_, k) => k).filter(k => k !== i && S.tm[k] === S.tm[i]);
+const foes = (S, i) => S.p.map((_, k) => k).filter(k => S.tm[k] !== S.tm[i]);
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function nearestFoe(S, i, to) { const t = to || S.p[i]; let bi = -1, bd = 1e9; for (const k of foes(S, i)) { const d = dist2(S.p[k], t); if (d < bd) { bd = d; bi = k; } } return bi; }
+function nearestOf(S, team, to) { let bi = -1, bd = 1e9; S.p.forEach((p, k) => { if (S.tm[k] !== team) return; const d = dist2(p, to); if (d < bd) { bd = d; bi = k; } }); return bi; }
+const manOf = (S, i) => S.five ? (i < 5 ? i + 5 : i - 5) : 1 - i;
 function say(S, m, g) { S.msg = m; S.mid++; S.gm = g ? 1 : 0; }
 function fx(S, t) { S.fx++; S.fxt = t; }
+const OFF5 = [[0, 2.0], [-5.2, -1.6], [5.2, -1.6], [-2.6, -4.9], [2.6, -4.9]];
 function setupCheck(S) {
-  S.ph = "check"; S.pt = 1.3; S.clr = false; S.clk = SHOT_CLOCK; S.shot = null;
-  const o = S.p[S.ps], d = S.p[1 - S.ps];
-  Object.assign(o, { x: 0, z: 2.2, vx: 0, vz: 0, jy: 0, jv: 0, ch: 0, chg: false, stun: 0, f: Math.PI, dk: null, fall: 0 });
-  Object.assign(d, { x: 0, z: -2.4, vx: 0, vz: 0, jy: 0, jv: 0, ch: 0, chg: false, stun: 0, f: 0, dk: null, fall: 0 });
-  Object.assign(S.b, { st: "held", h: S.ps, vx: 0, vy: 0, vz: 0, g: 0 });
+  S.ph = "check"; S.pt = 1.3; S.clr = false; S.clk = S.sclk; S.shot = null; S.pass = null;
+  const reset = (p, x, z, f) => Object.assign(p, { x, z, vx: 0, vz: 0, jy: 0, jv: 0, ch: 0, chg: false, stun: 0, f, dk: null, fall: 0 });
+  if (!S.five) { reset(S.p[S.ps], 0, 2.2, Math.PI); reset(S.p[1 - S.ps], 0, -2.4, 0); Object.assign(S.b, { st: "held", h: S.ps, vx: 0, vy: 0, vz: 0, g: 0 }); S.ctrl = [0, 1]; return; }
+  const off = S.ps * 5, dfn = (1 - S.ps) * 5;
+  for (let k = 0; k < 5; k++) {
+    const [x, z] = OFF5[k]; reset(S.p[off + k], x, z, Math.atan2(HOOP.x - x, HOOP.z - z));
+    const dd = Math.hypot(HOOP.x - x, HOOP.z - z) || 1; reset(S.p[dfn + k], x + (HOOP.x - x) / dd * 1.3, z + (HOOP.z - z) / dd * 1.3, Math.atan2(x - HOOP.x, z - HOOP.z));
+  }
+  Object.assign(S.b, { st: "held", h: off, vx: 0, vy: 0, vz: 0, g: 0 });
+  S.ctrl[S.ps] = off; S.ctrl[1 - S.ps] = dfn;
 }
-function turnover(S, to, m) { S.ps = to; say(S, m); fx(S, "whistle"); setupCheck(S); }
+function turnover(S, toTeam, m) { S.ps = toTeam; say(S, m); fx(S, "whistle"); setupCheck(S); }
 function score(S, i, pts, m, g) {
-  S.sc[i] += pts; say(S, m, g); S.ph = "scored"; S.pt = 1.6; S.ps = 1 - i;
-  if (S.sc[i] >= S.wt) S.win = i;
+  const t = S.tm[i]; S.sc[t] += pts; say(S, m, g); S.ph = "scored"; S.pt = 1.6; S.ps = 1 - t;
+  if (S.sc[t] >= S.wt) S.win = t;
 }
 function drain(S, p, v) { if (!S.adm.stam) p.sta = Math.max(0, p.sta - v); }
+function giveBall(S, i, why) {
+  const b = S.b; b.st = "held"; b.h = i; b.vx = b.vy = b.vz = 0; S.pass = null; S.clk = S.sclk;
+  if (S.tm[i] !== S.ps) { S.ps = S.tm[i]; S.clr = true; if (why) say(S, why); }
+  if (S.five) S.ctrl[S.tm[i]] = i;
+}
 
 function step(S, inp, dt) {
   S.t += dt;
   if (S.ph === "over") return;
-  if (S.ph === "check") { S.pt -= dt; for (const p of S.p) p.sta = Math.min(100, p.sta + dt * 12); if (S.pt <= 0) { S.ph = "play"; S.clk = SHOT_CLOCK; } return; }
+  if (S.ph === "check") { S.pt -= dt; for (const p of S.p) p.sta = Math.min(100, p.sta + dt * 12); if (S.pt <= 0) { S.ph = "play"; S.clk = S.sclk; } return; }
   if (S.ph === "scored") {
     S.pt -= dt; ballLoose(S, dt, false);
     for (const p of S.p) { p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; jump(p, dt); p.fall = Math.max(0, p.fall - dt); }
@@ -382,8 +421,8 @@ function step(S, inp, dt) {
     return;
   }
   const b = S.b;
-  for (let i = 0; i < 2; i++) {
-    const p = S.p[i], q = S.p[1 - i], I = inp[i] || {}, d = S.def[i], qd = S.def[1 - i];
+  for (let i = 0; i < S.N; i++) {
+    const p = S.p[i], I = inp[i] || {}, d = S.def[i];
     const holder = b.st === "held" && b.h === i;
     const aPress = (I.ac | 0) !== p.pa, bPress = (I.bc | 0) !== p.pb, cPress = (I.cc | 0) !== p.pc;
     p.pa = I.ac | 0; p.pb = I.bc | 0; p.pc = I.cc | 0;
@@ -401,6 +440,8 @@ function step(S, inp, dt) {
     if (p.chg) p.f = Math.atan2(HOOP.x - p.x, HOOP.z - p.z);
     if (v > 1) drain(S, p, dt * 3.2); else p.sta = Math.min(100, p.sta + dt * 9);
     jump(p, dt);
+    const qi = holder ? nearestFoe(S, i) : (b.st === "held" && S.tm[b.h] !== S.tm[i] ? b.h : nearestFoe(S, i));
+    const q = S.p[qi], qd = S.def[qi];
     // NÉM / CHẶN
     if (holder) {
       if (I.a && !p.chg && S.ph === "play") {
@@ -412,36 +453,73 @@ function step(S, inp, dt) {
       p.chg = false; p.ch = 0;
       if (aPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0) { p.jv = 5.4 + 1.1 * ST(d, "df") + 0.8 * (d.h - 1.95); drain(S, p, 6); }
     }
-    // NHẢY
-    if (cPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0 && !holder) { p.jv = 5.6 + 1.2 * ST(d, "df") + 0.8 * (d.h - 1.95); drain(S, p, 6); }
+    // NÚT THỨ BA: chuyền (5v5, cầm bóng) · úp rổ · nhảy
+    if (cPress && holder && S.five && !p.chg && S.ph === "play") { passBall(S, i, I.x || 0, I.z || 0); continue; }
     if (cPress && holder && canDunk(S, i) && S.ph === "play") { startDunk(S, i); continue; }
+    if (cPress && !holder && p.jy === 0 && p.stun <= 0 && p.fall <= 0 && !(S.five && I.sw)) { p.jv = 5.6 + 1.2 * ST(d, "df") + 0.8 * (d.h - 1.95); drain(S, p, 6); }
     // LỪA / CƯỚP
     if (bPress && p.cd <= 0 && p.fall <= 0) {
       if (holder) {
         p.bst = 0.42; p.cd = 1.5; drain(S, p, 10); fx(S, "dribble");
-        const dd = Math.hypot(q.x - p.x, q.z - p.z);
-        if (dd < 1.35 && q.fall <= 0 && Math.random() < 0.04 + 0.2 * ST(d, "ha") + 0.25 * BD(d, "ankle") - 0.1 * ST(qd, "df")) { q.fall = 1.0; q.stun = 1.1; say(S, "Lắc gãy cổ chân! 🔥"); fx(S, "cheer"); }
-      } else if (b.st === "held" && b.h === 1 - i) {
+        if (dist2(q, p) < 1.35 && q.fall <= 0 && Math.random() < 0.04 + 0.2 * ST(d, "ha") + 0.25 * BD(d, "ankle") - 0.1 * ST(qd, "df")) { q.fall = 1.0; q.stun = 1.1; say(S, "Lắc gãy cổ chân! 🔥"); fx(S, "cheer"); }
+      } else if (b.st === "held" && S.tm[b.h] !== S.tm[i]) {
         p.cd = 0.9;
-        const dd = Math.hypot(q.x - p.x, q.z - p.z);
-        if (dd < 1.4 && p.stun <= 0) {
-          const ch = 0.1 + 0.18 * ST(d, "df") + 0.18 * BD(d, "thief") + (q.chg ? 0.25 : 0) - (q.bst > 0 ? 0.15 : 0) - 0.08 * ST(qd, "ha");
-          if (Math.random() < ch) { b.h = i; S.ps = i; S.clr = true; S.clk = SHOT_CLOCK; q.chg = false; q.ch = 0; say(S, "CƯỚP BÓNG!"); fx(S, "steal"); }
+        const h = S.p[b.h], hd = S.def[b.h];
+        if (dist2(h, p) < 1.4 && p.stun <= 0) {
+          const ch = 0.1 + 0.18 * ST(d, "df") + 0.18 * BD(d, "thief") + (h.chg ? 0.25 : 0) - (h.bst > 0 ? 0.15 : 0) - 0.08 * ST(hd, "ha");
+          if (Math.random() < ch) { h.chg = false; h.ch = 0; giveBall(S, i); S.clr = true; say(S, "CƯỚP BÓNG!"); fx(S, "steal"); }
           else p.stun = 0.6;
         }
       }
     }
   }
-  const a = S.p[0], c = S.p[1], dx = c.x - a.x, dz = c.z - a.z, dd = Math.hypot(dx, dz);
-  if (dd < 0.75 && dd > 0.001 && !a.dk && !c.dk) { const push = (0.75 - dd) / 2, nx = dx / dd, nz = dz / dd; a.x -= nx * push; a.z -= nz * push; c.x += nx * push; c.z += nz * push; }
+  for (let i = 0; i < S.N; i++) for (let j = i + 1; j < S.N; j++) {
+    const a = S.p[i], c = S.p[j], dx = c.x - a.x, dz = c.z - a.z, dd = Math.hypot(dx, dz);
+    if (dd < 0.75 && dd > 0.001 && !a.dk && !c.dk) { const push = (0.75 - dd) / 2, nx = dx / dd, nz = dz / dd; a.x -= nx * push; a.z -= nz * push; c.x += nx * push; c.z += nz * push; }
+  }
   if (b.st === "held") {
     const h = S.p[b.h]; b.x = h.x; b.z = h.z; b.y = 1;
-    if (S.clr && b.h === S.ps && is3(h)) { S.clr = false; say(S, "Đã ra vạch 3 ✓"); }
-    if (b.h === S.ps && !S.adm.noclk && !h.dk) { S.clk -= dt; if (S.clk <= 0) turnover(S, 1 - S.ps, "Hết 15 giây!"); }
+    if (S.clr && S.tm[b.h] === S.ps && is3(h)) { S.clr = false; say(S, "Đã ra vạch 3 ✓"); }
+    if (S.tm[b.h] === S.ps && !S.adm.noclk && !h.dk) { S.clk -= dt; if (S.clk <= 0) turnover(S, 1 - S.ps, "Hết " + S.sclk + " giây!"); }
   } else if (b.st === "air") shotFlight(S, dt);
+  else if (b.st === "pass") passFlight(S, dt);
   else if (b.st === "loose") ballLoose(S, dt, true);
 }
 function jump(p, dt) { if (p.jy > 0 || p.jv > 0) { p.jv -= 20 * dt; p.jy += p.jv * dt; if (p.jy <= 0) { p.jy = 0; p.jv = 0; } } }
+
+// ── CHUYỀN BÓNG (5v5) ──
+function passBall(S, i, dx, dz) {
+  const p = S.p[i], M = mates(S, i); if (!M.length) return;
+  const dl = Math.hypot(dx, dz);
+  let best = M[0], bs = -1e9;
+  for (const k of M) {
+    const t = S.p[k], vx = t.x - p.x, vz = t.z - p.z, L = Math.hypot(vx, vz) || 1;
+    const open = Math.min(...foes(S, i).map(f => dist2(S.p[f], t)));
+    let sc = open * 1.2 - L * 0.15 + (dH(t) < dH(p) ? 0.6 : 0);
+    if (dl > 0.3) sc += ((vx * dx + vz * dz) / (L * dl)) * 4;
+    if (sc > bs) { bs = sc; best = k; }
+  }
+  const t = S.p[best], lead = 0.35, tx = t.x + t.vx * lead, tz = t.z + t.vz * lead, L = Math.hypot(tx - p.x, tz - p.z);
+  S.pass = { from: i, to: best, x0: p.x, z0: p.z, tx, tz, t: 0, dur: Math.max(0.22, L / 15) };
+  Object.assign(S.b, { st: "pass", lt: i, x: p.x, y: 1.3, z: p.z, g: 0 });
+  p.f = Math.atan2(tx - p.x, tz - p.z); fx(S, "pass");
+}
+function passFlight(S, dt) {
+  const P = S.pass, b = S.b; P.t += dt;
+  const u = Math.min(1, P.t / P.dur);
+  b.x = lerp(P.x0, P.tx, u); b.z = lerp(P.z0, P.tz, u); b.y = 1.3 + Math.sin(u * Math.PI) * 0.4;
+  if (u > 0.2 && u < 0.85 && !P.chk) {
+    for (const f of foes(S, P.from)) {
+      const q = S.p[f];
+      if (dist2(q, b) < 0.45 && q.stun <= 0) { P.chk = 1; if (Math.random() < 0.08 + 0.22 * ST(S.def[f], "df") + 0.12 * BD(S.def[f], "thief")) { giveBall(S, f); S.clr = true; say(S, "CẮT BÓNG!"); fx(S, "steal"); return; } }
+    }
+  }
+  if (u >= 1) {
+    const t = S.p[P.to];
+    if (dist2(t, b) < 1.3) giveBall(S, P.to);
+    else { Object.assign(b, { st: "loose", vx: (P.tx - P.x0) / P.dur * 0.4, vz: (P.tz - P.z0) / P.dur * 0.4, vy: 0 }); S.pass = null; }
+  }
+}
 
 function startDunk(S, i) {
   const p = S.p[i];
@@ -449,16 +527,17 @@ function startDunk(S, i) {
   p.jv = 0; drain(S, p, 12); fx(S, "shoot");
 }
 function dunkStep(S, i, dt) {
-  const p = S.p[i], q = S.p[1 - i], d = S.def[i], qd = S.def[1 - i], k = p.dk; k.t += dt;
+  const p = S.p[i], d = S.def[i], k = p.dk; k.t += dt;
   const u = Math.min(1, k.t / 0.55);
   p.x = lerp(k.x0, k.tx, u); p.z = lerp(k.z0, k.tz, u); p.f = Math.atan2(HOOP.x - p.x, HOOP.z - p.z);
   p.jy = Math.sin(Math.min(1, k.t / 0.75) * Math.PI) * (1.15 + 0.25 * ST(d, "d"));
   if (k.t >= 0.42 && !k.res) {
     k.res = 1;
-    const qdist = Math.hypot(q.x - p.x, q.z - p.z), reach = 2.35 * (qd.h / 1.95) + q.jy;
+    const qi = nearestFoe(S, i), q = S.p[qi], qd = S.def[qi];
+    const qdist = dist2(q, p), reach = 2.35 * (qd.h / 1.95) + q.jy;
     const blockCh = q.jy > 0.3 && qdist < 1.15 && reach > 2.9 ? (0.2 + 0.3 * ST(qd, "df") + 0.25 * BD(qd, "wall")) * (1.1 - 0.5 * BD(d, "poster")) : 0;
     if (Math.random() < blockCh) {
-      Object.assign(S.b, { st: "loose", x: p.x, y: 2.8, z: p.z, vx: (p.x - q.x) * 2, vz: 3, vy: 1.5, lt: 1 - i }); S.b.g = 0;
+      Object.assign(S.b, { st: "loose", x: p.x, y: 2.8, z: p.z, vx: (p.x - q.x) * 2, vz: 3, vy: 1.5, lt: qi }); S.b.g = 0;
       say(S, "BỊ CHẶN! 🖐️"); fx(S, "block"); p.dk = null; return;
     }
     const ok = Math.random() < (S.adm.green ? 1 : 0.58 + 0.22 * ST(d, "d") + 0.12 * BD(d, "poster"));
@@ -475,7 +554,7 @@ function dunkStep(S, i, dt) {
 }
 
 function shoot(S, i) {
-  const p = S.p[i], q = S.p[1 - i], b = S.b, ch = p.ch, d = S.def[i], qd = S.def[1 - i];
+  const p = S.p[i], b = S.b, ch = p.ch, d = S.def[i];
   p.chg = false; p.ch = 0;
   if (S.clr) { say(S, "Phải ra ngoài vạch 3 trước!"); return; }
   const dist = dH(p), three = is3(p), W = greenW(d, three);
@@ -484,11 +563,14 @@ function shoot(S, i) {
   const stat = three ? ST(d, "t3") : dist < 1.8 ? (ST(d, "m") + ST(d, "d")) / 2 : ST(d, "m");
   let base = dist < 1.8 ? 0.6 + 0.3 * stat : dist < 4 ? 0.38 + 0.32 * stat : !three ? 0.32 + 0.3 * stat : dist < 8.3 ? 0.18 + 0.34 * stat : 0.06 + 0.12 * stat;
   if (!good) base *= 0.4;
-  const clutch = (S.clk < 4 || S.sc[i] + (three ? 3 : 2) >= S.wt) ? 1 + 0.15 * BD(d, "clutch") : 1;
+  const myT = S.tm[i], clutch = (S.clk < 4 || S.sc[myT] + (three ? 3 : 2) >= S.wt) ? 1 + 0.15 * BD(d, "clutch") : 1;
   base *= clutch;
   if (p.sta < 25) base *= 0.85;
-  const od = Math.hypot(q.x - p.x, q.z - p.z), infront = dH(q) < dist + 0.2;
-  let cont = 1; if (od < 1.7 && infront && S.mode !== "contest") cont = (od < 1 ? 0.55 : 0.75) - 0.12 * ST(qd, "df") + 0.1;
+  let cont = 1;
+  if (S.mode !== "contest") for (const f of foes(S, i)) {
+    const q = S.p[f], od = dist2(q, p), infront = dH(q) < dist + 0.2;
+    if (od < 1.7 && infront) cont = Math.min(cont, (od < 1 ? 0.55 : 0.75) - 0.12 * ST(S.def[f], "df") + 0.1);
+  }
   let pct = green ? (S.adm.green ? 1 : 0.97 * Math.max(0.78, cont + 0.15)) : Math.min(0.92, base * cont);
   const made = Math.random() < pct;
   let tx = HOOP.x, tz = HOOP.z;
@@ -506,11 +588,13 @@ function shotFlight(S, dt) {
   const u = Math.min(1, s.t / s.dur), yc = 2 * s.h - (s.y0 + s.ty) / 2;
   b.x = lerp(s.x0, s.tx, u); b.z = lerp(s.z0, s.tz, u);
   b.y = (1 - u) * (1 - u) * s.y0 + 2 * u * (1 - u) * yc + u * u * s.ty;
-  if (u < 0.4 && S.mode !== "contest") {
-    const q = S.p[1 - s.by], qd = S.def[1 - s.by], reach = 2.35 * (qd.h / 1.95) + q.jy + 0.35;
-    if (q.jy > 0.15 && !s.nb && Math.hypot(q.x - b.x, q.z - b.z) < 0.9 && b.y < reach) {
-      if (Math.random() > 0.3 + 0.35 * ST(qd, "df") + 0.25 * BD(qd, "wall") - (s.green ? 0.25 : 0)) s.nb = 1;
-      else { b.st = "loose"; b.g = 0; b.vx = (b.x - q.x) * 3 + (Math.random() - 0.5) * 2; b.vz = 2.5 + Math.random() * 2; b.vy = 1.5; b.lt = 1 - s.by; say(S, "BỊ CHẶN! 🖐️"); fx(S, "block"); S.shot = null; return; }
+  if (u < 0.4 && S.mode !== "contest" && !s.nb) {
+    for (const f of foes(S, s.by)) {
+      const q = S.p[f], qd = S.def[f], reach = 2.35 * (qd.h / 1.95) + q.jy + 0.35;
+      if (q.jy > 0.15 && dist2(q, b) < 0.9 && b.y < reach) {
+        if (Math.random() > 0.3 + 0.35 * ST(qd, "df") + 0.25 * BD(qd, "wall") - (s.green ? 0.25 : 0)) { s.nb = 1; break; }
+        b.st = "loose"; b.g = 0; b.vx = (b.x - q.x) * 3 + (Math.random() - 0.5) * 2; b.vz = 2.5 + Math.random() * 2; b.vy = 1.5; b.lt = f; say(S, "BỊ CHẶN! 🖐️"); fx(S, "block"); S.shot = null; return;
+      }
     }
   }
   if (u >= 1) {
@@ -532,16 +616,18 @@ function ballLoose(S, dt, canPick) {
   if (b.y < BALL_R) { b.y = BALL_R; if (b.vy < -1.2) fx(S, "bounce"); b.vy = -b.vy * 0.62; b.vx *= 0.86; b.vz *= 0.86; if (Math.abs(b.vy) < 0.6) b.vy = 0; }
   if (b.z < HOOP.z - 0.38 && b.vz < 0 && b.y > 2.85 && b.y < 4.0 && Math.abs(b.x) < 0.95) { b.z = HOOP.z - 0.38; b.vz = -b.vz * 0.6; }
   if (!canPick || S.mode === "contest") return;
-  if (Math.abs(b.x) > CW + 0.4 || b.z > ZMAX + 0.4 || b.z < ZMIN - 0.4) { turnover(S, 1 - b.lt, "Bóng ra ngoài!"); return; }
-  for (let i = 0; i < 2; i++) {
+  if (Math.abs(b.x) > CW + 0.4 || b.z > ZMAX + 0.4 || b.z < ZMIN - 0.4) { turnover(S, 1 - S.tm[b.lt], "Bóng ra ngoài!"); return; }
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < S.N; i++) {
     const p = S.p[i], d = S.def[i];
     if (p.stun > 0.3 || p.fall > 0) continue;
-    const reach = 1.85 * (d.h / 1.95) + p.jy + (p.jy > 0 ? 0.5 : 0) + 0.3 * BD(d, "reb");
-    if (Math.hypot(p.x - b.x, p.z - b.z) < 0.72 + 0.15 * ST(d, "rb") && b.y < reach) {
-      b.st = "held"; b.h = i; b.vx = b.vy = b.vz = 0; S.clk = SHOT_CLOCK;
-      if (i !== S.ps) { S.ps = i; S.clr = true; say(S, "BẮT BẬT BẢNG!"); } else say(S, "Bóng bật bảng tấn công!");
-      return;
-    }
+    const reach = 1.85 * (d.h / 1.95) + p.jy + (p.jy > 0 ? 0.5 : 0) + 0.3 * BD(d, "reb"), dd = dist2(p, b);
+    if (dd < 0.72 + 0.15 * ST(d, "rb") && b.y < reach && dd < bd) { bd = dd; best = i; }
+  }
+  if (best >= 0) {
+    const off = S.tm[best] === S.ps;
+    giveBall(S, best, off ? null : "BẮT BẬT BẢNG!");
+    if (off) say(S, "Bóng bật bảng tấn công!");
   }
 }
 
@@ -580,16 +666,25 @@ function simRival(def) { let s = 0; const p = 0.22 + 0.42 * ST(def, "t3") + 0.06
 
 // ═════════════════ MÁY (BOT) ═════════════════
 const SPOTS = [[0, 1.0], [-5.3, -1.8], [5.3, -1.8], [-6.9, -6.3], [6.9, -6.3], [-2.2, -4.4], [2.2, -4.4], [0, -3.2], [-3.2, -2.6], [3.2, -2.6]];
-function mkBot(lv) { return { a: false, ac: 0, bc: 0, cc: 0, tgt: null, tt: 0, aim: 0.8, react: 0, lv: lv == null ? 1 : lv }; }
+function mkBot(lv) { return { a: false, ac: 0, bc: 0, cc: 0, tgt: null, tt: 0, aim: 0.8, react: 0, lv: lv == null ? 1 : lv, pt: 0 }; }
+// cầu thủ cầm bóng hoặc kèm người cầm bóng (dùng cho cả 1v1 và người được điều khiển của đội máy trong 5v5)
 function botInput(S, i, B, dt) {
-  const p = S.p[i], q = S.p[1 - i], b = S.b, d = S.def[i], out = { x: 0, z: 0, a: B.a, ac: B.ac, bc: B.bc, cc: B.cc };
+  const p = S.p[i], b = S.b, d = S.def[i], out = { x: 0, z: 0, a: B.a, ac: B.ac, bc: B.bc, cc: B.cc };
   const go = (tx, tz, slow) => { const dx = tx - p.x, dz = tz - p.z, dd = Math.hypot(dx, dz); if (dd > 0.25) { const s = slow && dd < 1 ? dd : 1; out.x = dx / dd * s; out.z = dz / dd * s; } return dd; };
-  B.tt += dt;
+  B.tt += dt; B.pt += dt;
   if (S.ph !== "play" || p.dk) { B.a = out.a = false; return out; }
   const acc = 0.08 + (1 - B.lv * 0.4) * 0.12;
   if (b.st === "held" && b.h === i) {
-    const qd = Math.hypot(q.x - p.x, q.z - p.z), open = qd > 1.9 || dH(q) > dH(p) + 0.4 || q.fall > 0;
+    const qi = nearestFoe(S, i), q = S.p[qi], qd = dist2(q, p), open = qd > 1.9 || dH(q) > dH(p) + 0.4 || q.fall > 0;
     if (p.chg) { out.a = B.a = p.ch < B.aim; return out; }
+    // 5v5: chuyền khi bị kèm sát hoặc có đồng đội trống gần rổ
+    if (S.five && B.pt > 1.2) {
+      const M = mates(S, i); let bestOpen = 0, bk = -1;
+      for (const k of M) { const o = Math.min(...foes(S, i).map(f => dist2(S.p[f], S.p[k]))); if (o > bestOpen) { bestOpen = o; bk = k; } }
+      if (bk >= 0 && ((qd < 1.2 && bestOpen > 1.8) || (S.clr && bestOpen > 2.5 && is3(S.p[bk])) || (bestOpen > 2.6 && dH(S.p[bk]) < 3 && Math.random() < dt * 3))) {
+        out.cc = ++B.cc; B.pt = 0; const t = S.p[bk]; out.x = t.x - p.x; out.z = t.z - p.z; const n = Math.hypot(out.x, out.z) || 1; out.x /= n; out.z /= n; return out;
+      }
+    }
     if (S.clr) { const dd = dH(p) || 1; go(HOOP.x + (p.x - HOOP.x) / dd * 7.4, Math.max(-5, HOOP.z + (p.z - HOOP.z) / dd * 7.4)); return out; }
     const dunker = DUNKER(d);
     if (!B.tgt || B.tt > 4) { B.tgt = SPOTS[(Math.random() * SPOTS.length) | 0]; B.tt = 0; if (Math.random() < (dunker ? 0.4 : 0.22)) B.tgt = [HOOP.x + (Math.random() - 0.5), HOOP.z + 1.3]; if (d.s.t3 >= 90 && Math.random() < 0.4) B.tgt = SPOTS[[0, 1, 2, 3, 4][(Math.random() * 5) | 0]]; }
@@ -602,20 +697,47 @@ function botInput(S, i, B, dt) {
     return out;
   }
   B.a = out.a = false;
-  if (b.st === "held") {
-    const dd = dH(q) || 1, tx = q.x + (HOOP.x - q.x) / dd * 1.2, tz = q.z + (HOOP.z - q.z) / dd * 1.2;
-    go(tx, tz, true);
-    const qd = Math.hypot(q.x - p.x, q.z - p.z);
-    if (qd < 1.3 && p.cd <= 0 && Math.random() < dt * (q.chg ? 1.2 : 0.35) * (0.6 + B.lv * 0.4)) out.bc = ++B.bc;
-    if ((q.chg || q.dk) && qd < 1.8 && p.jy === 0) { B.react += dt; if (B.react > 0.2) { if (Math.random() < 0.3 + 0.15 * B.lv) out.cc = ++B.cc; B.react = -0.8; } }
-    else if (!q.chg) B.react = 0;
+  const oppHas = (b.st === "held" && S.tm[b.h] !== S.tm[i]) || (b.st === "pass" && S.tm[b.lt] !== S.tm[i]);
+  if (oppHas) {
+    const target = S.five ? S.p[manOf(S, i)] : S.p[b.h], onBall = b.st === "held" && (!S.five || manOf(S, i) === b.h);
+    const dd = dH(target) || 1, gap = onBall ? 1.2 : 1.6;
+    go(target.x + (HOOP.x - target.x) / dd * gap, target.z + (HOOP.z - target.z) / dd * gap, true);
+    if (onBall) {
+      const q = S.p[b.h], qd = dist2(q, p);
+      if (qd < 1.3 && p.cd <= 0 && Math.random() < dt * (q.chg ? 1.2 : 0.35) * (0.6 + B.lv * 0.4)) out.bc = ++B.bc;
+      if ((q.chg || q.dk) && qd < 1.8 && p.jy === 0) { B.react += dt; if (B.react > 0.2) { if (Math.random() < 0.3 + 0.15 * B.lv) out.cc = ++B.cc; B.react = -0.8; } }
+      else if (!q.chg) B.react = 0;
+    }
     return out;
+  }
+  if (b.st === "held" || b.st === "pass") { // đồng đội đang cầm bóng: chạy chỗ
+    return offBall(S, i, B, dt, out, go);
   }
   let tx = b.x + b.vx * 0.35, tz = b.z + b.vz * 0.35;
   if (b.st === "air") { tx = HOOP.x + (p.x - HOOP.x) * 0.3; tz = HOOP.z + 1.4; }
   go(tx, tz);
-  if (b.st === "loose" && Math.hypot(b.x - p.x, b.z - p.z) < 1 && b.y > 1.8 && b.y < 3.4 && p.jy === 0) out.cc = ++B.cc;
+  if (b.st === "loose" && dist2(b, p) < 1 && b.y > 1.8 && b.y < 3.4 && p.jy === 0) out.cc = ++B.cc;
   return out;
+}
+// 5v5: người không cầm bóng (đồng đội của người chơi và cả 5 người của đội máy)
+const AI5 = [];
+function offBall(S, i, B, dt, out, go) {
+  const k = i % 5, base = OFF5[k];
+  if (!B.spot || B.tt > 3 + (i % 3)) { B.tt = 0; const cut = Math.random() < 0.18; B.spot = cut ? [HOOP.x + (Math.random() - 0.5) * 2, HOOP.z + 1.2 + Math.random()] : [base[0] + (Math.random() - 0.5) * 1.6, base[1] + (Math.random() - 0.5) * 1.6]; }
+  go(B.spot[0], B.spot[1], true);
+  return out;
+}
+function aiInput(S, i, dt) {
+  const B = AI5[i] || (AI5[i] = mkBot(1));
+  const b = S.b;
+  if (S.ph === "play" && b.st === "loose") { // chỉ người gần bóng nhất mỗi đội lao vào tranh
+    const near = nearestOf(S, S.tm[i], b);
+    if (near !== i) { const out = { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc }; const p = S.p[i], dx = HOOP.x - p.x, dz = HOOP.z + 2.5 - p.z, n = Math.hypot(dx, dz); if (n > 1.5) { out.x = dx / n * 0.5; out.z = dz / n * 0.5; } return out; }
+  }
+  if (S.ph === "play" && b.st === "air" && S.tm[i] !== S.tm[b.lt]) { // phòng thủ: người kèm người ném nhảy chặn
+    const out = botInput(S, i, B, dt); return out;
+  }
+  return botInput(S, i, B, dt);
 }
 
 // ═════════════════ ĐỒ HOẠ 3D ═════════════════
@@ -808,8 +930,8 @@ function chibi(def) {
 }
 function mkey(d) { return [d.id, d.num, d.col, d.h, d.hs, d.hair, d.skin, d.band, d.sh, d.bw, d.br, d.sl].join("|"); }
 function disposeChibi(m) { scene.remove(m.g); scene.remove(m.sh); }
-const P3 = [null, null];
-function ensureModels(defs) { for (let i = 0; i < 2; i++) { const d = defs[i], key = mkey(d); if (!P3[i] || P3[i].key !== key) { if (P3[i]) disposeChibi(P3[i]); P3[i] = chibi(d); } } }
+const P3 = [];
+function ensureModels(defs) { for (let i = 0; i < defs.length; i++) { const d = defs[i], key = mkey(d); if (!P3[i] || P3[i].key !== key) { if (P3[i]) disposeChibi(P3[i]); P3[i] = chibi(d); } } while (P3.length > defs.length) disposeChibi(P3.pop()); }
 const meMark = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffe14d })); meMark.rotation.x = Math.PI; scene.add(meMark);
 
 let camMode = store.get("ss27_cam") || "diag", shake = 0;
@@ -835,7 +957,7 @@ let dribT = 0, netSw = 0, rimShake = 0, ctCam = false, crowdT = 0;
 function render(V, dt) {
   dribT += dt;
   ensureModels(V.def);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < V.p.length; i++) {
     const p = V.p[i], m = P3[i];
     const sp = Math.hypot(p.x - m.lx, p.z - m.lz) / Math.max(dt, 1e-3); m.lx = p.x; m.lz = p.z;
     m.g.position.set(p.x, 0, p.z);
@@ -849,7 +971,7 @@ function render(V, dt) {
     m.aL.rotation.z = m.aR.rotation.z = 0;
     if (p.chg || p.dk) { m.aL.rotation.x = m.aR.rotation.x = -2.8; m.aL.rotation.z = -0.2; m.aR.rotation.z = 0.2; }
     else if (holder) { m.aR.rotation.x = -0.6 + Math.sin(dribT * 10) * 0.35; m.aL.rotation.x = -sw * 0.8; }
-    else if (V.ps !== i && V.b.st === "held") { m.aL.rotation.x = m.aR.rotation.x = -1.2; m.aL.rotation.z = -0.9; m.aR.rotation.z = 0.9; }
+    else if (V.tm[i] !== V.ps && V.b.st === "held") { m.aL.rotation.x = m.aR.rotation.x = -1.2; m.aL.rotation.z = -0.9; m.aR.rotation.z = 0.9; }
     else { m.aL.rotation.x = -sw * 0.8; m.aR.rotation.x = sw * 0.8; }
     if (p.jy > 0.05 && !p.dk) m.aL.rotation.x = m.aR.rotation.x = -2.9;
     // ngã ngồi khi bị lắc gãy cổ chân
@@ -857,7 +979,7 @@ function render(V, dt) {
     else m.body.rotation.x = 0;
     m.body.rotation.z = p.stun && !p.fall ? Math.sin(dribT * 30) * 0.15 : 0;
     m.sh.position.set(p.x, 0.012, p.z); m.sh.scale.setScalar(1 - Math.min(0.4, p.jy * 0.3));
-    m.ring.material.opacity = V.ps === i ? 0.9 : 0.3;
+    m.ring.material.opacity = V.b.st === "held" && V.b.h === i ? 0.95 : V.tm[i] === V.ps ? 0.45 : 0.18;
     m.g.visible = !(V.mode === "contest" && i === 1); m.sh.visible = m.g.visible;
   }
   const mp = V.p[me]; meMark.visible = mode !== "menu"; meMark.position.set(mp.x, 2.75 * (P3[me].sc / 1.22) + mp.jy + Math.sin(dribT * 5) * 0.08, mp.z); meMark.rotation.y += dt * 2;
@@ -951,7 +1073,8 @@ function readInput() {
 }
 
 // ═════════════════ MENU · CHỌN CẦU THỦ ═════════════════
-let mode = "menu", S = null, bot = null, me = 0, paused = false, winTarget = 11;
+let mode = "menu", S = null, bot = null, me = 0, myTeam = 0, paused = false, winTarget = 11, game5 = !!store.get("ss27_g5");
+let myTeamId = store.get("ss27_tm") || "ho", opTeamId = "rand";
 let myPick = (store.get("ss27_pick")) || "p7", opPick = "rand", careerMatch = null, ctRivals = [];
 if (myPick === "mc" && !CAR) myPick = "p7";
 const show = (id, on) => { $(id).hidden = !on; };
@@ -961,7 +1084,15 @@ const initials = n => esc(String(n).split(" ").slice(-1)[0].slice(0, 2).toUpperC
 const teamName = d => d.t === "mc" ? "MyCAREER" : TM[d.t].n;
 const bdgHtml = d => Object.entries(d.bd).filter(([, v]) => v > 0).map(([k, v]) => `<span class="bdg t${v}" title="${esc(BADGES[k][1])}">${esc(BADGES[k][0])} · ${TIER[v]}</span>`).join("");
 function pillHtml(d, btn) { return `<div class="av" style="${avCss(d)}">${initials(d.n)}</div><div class="t"><b>${esc(d.n)} #${d.num}</b><small>${esc(teamName(d))} · ${d.pos} · ${d.h.toFixed(2)} m</small></div><div class="ovr">${d.o}</div>${btn || ""}`; }
+function teamPill(tid, btnId) {
+  if (tid === "rand") return `<div class="av" style="background:#444">?</div><div class="t"><b>Đội ngẫu nhiên</b><small>Máy chọn một đội bất kỳ</small></div><div class="ovr">–</div><button id="${btnId}">Đổi</button>`;
+  const t = TM[tid], F = teamFive(tid);
+  return `<div class="av" style="background:linear-gradient(160deg,${t.c},${shade(t.c, -0.35)})">${esc(t.n.split(" ").slice(-1)[0].slice(0, 2).toUpperCase())}</div><div class="t"><b>${esc(t.n)}</b><small>${F.map(d => esc(d.n.split(" ").slice(-1)[0])).join(" · ")}</small></div><div class="ovr">${teamOVR(tid)}</div><button id="${btnId}">Đổi</button>`;
+}
 function refreshMenu() {
+  document.querySelectorAll("#segMode button").forEach(b => b.classList.toggle("on", (b.dataset.v === "5") === game5));
+  $("#labMe").textContent = game5 ? "Đội của bạn (5 người)" : "Cầu thủ của bạn"; $("#labOp").textContent = game5 ? "Đội đối thủ (khi đấu với máy)" : "Đối thủ (khi đấu với máy)";
+  if (game5) { $("#ppMe").innerHTML = teamPill(myTeamId, "bPickMe"); $("#ppOp").innerHTML = teamPill(opTeamId, "bPickOp"); $("#bPickMe").onclick = () => openPicker("tme"); $("#bPickOp").onclick = () => openPicker("top"); return; }
   const md = getDef(myPick) || DB[7];
   $("#ppMe").innerHTML = pillHtml(md, `<button id="bPickMe">Đổi</button>`);
   const od = opPick === "rand" ? null : getDef(opPick);
@@ -969,7 +1100,7 @@ function refreshMenu() {
   $("#bPickMe").onclick = () => openPicker("me"); $("#bPickOp").onclick = () => openPicker("op");
 }
 let pickFor = "me", pickTab = "as";
-function openPicker(who) { pickFor = who; $("#pickTitle").textContent = who === "me" ? "Chọn cầu thủ của bạn" : who === "op" ? "Chọn đối thủ" : who === "ct" ? "Chọn người ném" : "Đổi cầu thủ"; show("#ovPick", 1); renderPick(); }
+function openPicker(who) { pickFor = who; $("#pickTitle").textContent = who === "tme" ? "Chọn đội của bạn" : who === "top" ? "Chọn đội đối thủ" : who === "me" ? "Chọn cầu thủ của bạn" : who === "op" ? "Chọn đối thủ" : who === "ct" ? "Chọn người ném" : "Đổi cầu thủ"; show("#ovPick", 1); renderPick(); }
 function cardHtml(d, sel) {
   return `<button class="pc${sel ? " sel" : ""}" data-id="${d.id}"><div class="av" style="${avCss(d)}">${initials(d.n)}</div>
   <div class="nm">${esc(d.n)} <span style="color:var(--mute);font-weight:700">#${d.num} · ${d.pos} · ${d.h.toFixed(2)}m</span></div>
@@ -979,6 +1110,16 @@ function cardHtml(d, sel) {
 }
 function matchQ(d, q) { if (!q) return true; const s = (d.n + " " + teamName(d) + " " + d.pos + " " + d.tag + " " + Object.keys(d.bd).map(k => BADGES[k][0]).join(" ") + " #" + d.num).toLowerCase(); return q.split(/\s+/).every(w => s.includes(w)); }
 function renderPick() {
+  $("#pickTabs").hidden = pickFor === "tme" || pickFor === "top";
+  if (pickFor === "tme" || pickFor === "top") {
+    const q = $("#pickQ").value.trim().toLowerCase(), cur = pickFor === "tme" ? myTeamId : opTeamId;
+    let h = pickFor === "top" ? `<button class="pc${cur === "rand" ? " sel" : ""}" data-tm="rand"><div class="av" style="background:#444">?</div><div class="nm">Đội ngẫu nhiên</div><div class="ovr">–</div></button>` : "";
+    for (const t of TEAMS) {
+      const F = teamFive(t.id); if (q && !(t.n + " " + F.map(d => d.n).join(" ")).toLowerCase().includes(q)) continue;
+      h += `<button class="pc${cur === t.id ? " sel" : ""}" data-tm="${t.id}"><div class="av" style="background:linear-gradient(160deg,${t.c},${shade(t.c, -0.35)})">${esc(t.n.split(" ").slice(-1)[0].slice(0, 2).toUpperCase())}</div><div class="nm">${esc(t.n)} <span style="color:var(--mute);font-weight:700">· ${t.conf === "Đ" ? "Miền Đông" : "Miền Tây"}</span></div><div class="ovr">${teamOVR(t.id)}<small>OVR</small></div><div class="st">${F.map(d => `<span>${d.pos} <b>${esc(d.n.split(" ").slice(-2).join(" "))}</b> ${d.o}</span>`).join("")}</div></button>`;
+    }
+    $("#pickList").innerHTML = h || `<div class="note">Không tìm thấy đội nào.</div>`; return;
+  }
   document.querySelectorAll("#pickTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === pickTab));
   const q = $("#pickQ").value.trim().toLowerCase(), cur = pickFor === "op" ? opPick : myPick;
   let h = "";
@@ -1005,21 +1146,29 @@ $("#pickTabs").addEventListener("click", e => { const b = e.target.closest("butt
 $("#pickQ").addEventListener("input", renderPick);
 $("#pickList").addEventListener("click", e => {
   const b = e.target.closest(".pc"); if (!b) return; const id = b.dataset.id;
+  if (b.dataset.tm) { if (pickFor === "tme") { myTeamId = b.dataset.tm; store.set("ss27_tm", myTeamId); } else opTeamId = b.dataset.tm; show("#ovPick", 0); refreshMenu(); return; }
   if (pickFor === "op") opPick = id;
   else if (pickFor === "swap") { adminSwap(id); show("#ovPick", 0); return; }
   else { myPick = id; store.set("ss27_pick", myPick); }
   show("#ovPick", 0); refreshMenu(); if (pickFor === "ct") openContest();
 });
 $("#bPickX").onclick = () => { show("#ovPick", 0); if (pickFor === "ct") openContest(); };
+$("#segMode").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; game5 = b.dataset.v === "5"; store.set("ss27_g5", game5); refreshMenu(); });
 $("#segWin").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; winTarget = +b.dataset.v; document.querySelectorAll("#segWin button").forEach(x => x.classList.toggle("on", x === b)); });
 
 function randomOpp(excl, near) { let L = DB.filter(d => d.id !== excl); if (near) L = L.filter(d => Math.abs(d.o - near) <= 6); if (!L.length) L = DB; return L[(Math.random() * L.length) | 0].id; }
+function startFive() {
+  const ot = opTeamId === "rand" ? TEAMS.filter(t => t.id !== myTeamId)[(Math.random() * (TEAMS.length - 1)) | 0].id : opTeamId;
+  mode = "solo"; myTeam = 0; me = 0; careerMatch = null; AI5.length = 0;
+  S = newState(teamFive(myTeamId).concat(teamFive(ot)), Math.random() < 0.5 ? 0 : 1, winTarget); bot = mkBot(1); enterGame();
+}
 function startSolo(career) {
+  if (game5 && !career) return startFive();
   const md = getDef(myPick);
   let oid = opPick === "rand" ? randomOpp(myPick) : opPick;
   let lv = 1;
   if (career) { const tgt = { 0: 80, 1: 87, 2: 94 }[career.lv]; oid = randomOpp(null, tgt); lv = [0.4, 1, 1.4][career.lv]; }
-  mode = "solo"; me = 0; careerMatch = career || null;
+  mode = "solo"; me = 0; myTeam = 0; careerMatch = career || null;
   S = newState([md, getDef(oid)], Math.random() < 0.5 ? 0 : 1, winTarget); bot = mkBot(lv); enterGame();
 }
 function enterGame() { ["#ovMenu", "#ovWait", "#ovOver", "#ovPick", "#ovCareer", "#ovContest", "#ovPause"].forEach(x => show(x, 0)); show("#hud", 1); show("#admP", 0); paused = false; lastMid = -1; lastFx = -1; acc = 0; }
@@ -1028,7 +1177,7 @@ $("#bSolo").onclick = () => { audio(); startSolo(); };
 $("#bMenu").onclick = toMenu; $("#bQuit").onclick = toMenu;
 $("#bAgain").onclick = () => {
   if (mode === "solo") startSolo(careerMatch);
-  else if (mode === "host") { S = newState(S.def, 1, S.wt); enterGame(); sendSetup(); }
+  else if (mode === "host") { S = newState(S.def, 1, S.wt); AI5.length = 0; enterGame(); sendSetup(); }
   else if (mode === "contest") startContest();
 };
 $("#bPause").onclick = () => { paused = mode === "solo" || mode === "contest"; $("#pauseNote").textContent = paused ? "" : "Trận online không tạm dừng được, trận vẫn đang chạy."; show("#ovPause", 1); };
@@ -1101,7 +1250,7 @@ function openContest() {
   ctRivals = DB.filter(d => d.id !== myPick).sort((a, b) => b.s.t3 - a.s.t3).slice(0, 3);
   $("#ctRivals").innerHTML = ctRivals.map(d => `<div class="pp" style="margin-bottom:6px">${pillHtml(d, `<div style="text-align:right;font-size:12px;color:var(--mute)">3PT<br><b style="font-size:18px;color:#fff">${d.s.t3}</b></div>`)}</div>`).join("");
 }
-function startContest() { mode = "contest"; me = 0; S = newContest(getDef(myPick)); enterGame(); }
+function startContest() { mode = "contest"; me = 0; myTeam = 0; S = newContest(getDef(myPick)); enterGame(); }
 $("#bContest").onclick = openContest; $("#bCtGo").onclick = () => { audio(); startContest(); }; $("#bCtX").onclick = toMenu;
 
 // ═════════════════ BẢNG ADMIN ═════════════════
@@ -1137,20 +1286,24 @@ function setP(id, k, v) { const key = id + k; if (HC[key] !== v) { HC[key] = v; 
 function setC(id, c, on) { const key = id + c; if (HC[key] !== on) { HC[key] = on; $(id).classList.toggle(c, on); } }
 function hud(V) {
   const D = V.def;
+  const five = V.p.length > 2;
   for (let i = 0; i < 2; i++) {
-    const d = D[i]; setT("#nm" + i, d.n.split(" ").slice(-2).join(" ")); setT("#ov" + i, "OVR " + d.o);
-    setT("#av" + i, String(d.n).split(" ").slice(-1)[0].slice(0, 2).toUpperCase()); setP("#av" + i, "background", `linear-gradient(160deg,${d.col},${shade(d.col, -0.35)})`);
-    setC("#av" + i, "on", V.ps === i && V.mode !== "contest"); setP("#st" + i, "width", Math.round(clamp(V.p[i].sta, 0, 100)) + "%");
+    const ci = five ? V.ctrl[i] : i, d = D[ci], tmn = five ? TM[D[i * 5].t] : null;
+    const nm = five ? (tmn ? tmn.n.split(" ").slice(-2).join(" ") : "Đội " + (i + 1)) : d.n.split(" ").slice(-2).join(" ");
+    setT("#nm" + i, nm); setT("#ov" + i, five ? "OVR " + Math.round(D.slice(i * 5, i * 5 + 5).reduce((a, x) => a + x.o, 0) / 5) : "OVR " + d.o);
+    setT("#av" + i, (five ? nm : String(d.n).split(" ").slice(-1)[0]).slice(0, 2).toUpperCase()); setP("#av" + i, "background", `linear-gradient(160deg,${d.col},${shade(d.col, -0.35)})`);
+    setC("#av" + i, "on", V.ps === i && V.mode !== "contest"); setP("#st" + i, "width", Math.round(clamp(V.p[ci].sta, 0, 100)) + "%");
   }
   if (V.mode === "contest") { setT("#s0", String(V.cs)); setT("#s1", (V.rk + 1) + "/5"); setT("#midL", "GIÂY"); }
   else { setT("#s0", String(V.sc[0])); setT("#s1", String(V.sc[1])); setT("#midL", "GIỜ"); }
   const vis = V.mode === "contest" ? "hidden" : "visible"; setP("#who1", "visibility", vis); setP("#av1", "visibility", vis);
   const c = Math.max(0, Math.ceil(V.clk)); setT("#clk", V.adm && V.adm.noclk && V.mode !== "contest" ? "∞" : String(c)); setC("#clk", "low", c <= 5);
-  const mine = V.b.st === "held" && V.b.h === me, def = V.b.st === "held" && V.b.h !== me && V.mode !== "contest";
+  const mine = V.b.st === "held" && V.b.h === me, def = V.b.st === "held" && V.tm[V.b.h] !== myTeam && V.mode !== "contest", mateHas = V.b.st === "held" && V.tm[V.b.h] === myTeam && V.b.h !== me;
   const dunk = mine && V.mode !== "contest" && !V.clr && Math.hypot(V.p[me].x - HOOP.x, V.p[me].z - HOOP.z) < 2.7 && DUNKER(D[me]);
   setT("#bA", dunk ? "ÚP RỔ" : mine ? "NÉM" : def ? "CHẶN" : "NHẢY");
   setT("#bB", mine ? "LỪA" : "CƯỚP"); setC("#bB", "off", (!mine && !def) || V.mode === "contest");
-  setC("#bC", "off", V.mode === "contest" || mine && !dunk);
+  setT("#bC", five && mine ? "CHUYỀN" : five && def ? "ĐỔI NGƯỜI" : dunk ? "ÚP RỔ" : "NHẢY");
+  setC("#bC", "off", V.mode === "contest" || (!five && mine && !dunk) || mateHas);
   let h = "";
   if (V.mode === "contest") h = V.mv > 0 ? "Sang giá tiếp theo…" : V.b.mb ? "Money Ball: 2 điểm!" : "Giữ NÉM, thả khi kim vào vùng xanh";
   else if (V.ph === "check") h = V.ps === me ? "Chạm NÉM để giao bóng" : "Phòng thủ!";
@@ -1183,9 +1336,9 @@ function showOver(V) {
     if (rank === 1 && CAR && myPick === "mc") { CAR.vc += 3000; saveCar(); extra += `<div class="vc">+3.000 VC</div>`; }
     $("#bAgain").hidden = false;
   } else {
-    const w = V.win === me;
+    const w = V.win === myTeam;
     $("#overIco").textContent = w ? "🏆" : "😤";
-    $("#overTitle").textContent = w ? "BẠN THẮNG!" : V.def[V.win].n.toUpperCase() + " THẮNG";
+    $("#overTitle").textContent = w ? "BẠN THẮNG!" : (V.p.length > 2 ? TM[V.def[V.win * 5].t].n : V.def[V.win].n).toUpperCase() + " THẮNG";
     $("#overScore").textContent = V.sc[0] + " - " + V.sc[1];
     if (careerMatch && !careerMatch.paid) { careerMatch.paid = 1; const v = careerReward(w, Math.abs(V.sc[0] - V.sc[1])); extra = `<div class="vc">+${v.toLocaleString("vi-VN")} VC</div><div class="note" style="text-align:center">Số dư: ${CAR.vc.toLocaleString("vi-VN")} VC</div>`; }
     $("#bAgain").hidden = mode === "guest";
@@ -1198,7 +1351,7 @@ let lastRecv = 0, peer = null, conn = null, myCode = "", buf = [], gIn = {}, las
 const netNote = $("#netNote");
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun2.l.google.com:19302" }, { urls: "stun:stun3.l.google.com:19302" }, { urls: "stun:stun4.l.google.com:19302" }] };
 const PREFIX = "sieusao27-1v1-";
-if (typeof Peer !== "undefined") { $("#bHost").disabled = false; $("#bJoin").disabled = false; netNote.textContent = "Một người bấm Tạo phòng rồi gửi mã 4 chữ cho người kia. Mỗi người dùng cầu thủ mình đã chọn. Nếu không vào được, thử đổi sang wifi."; }
+if (typeof Peer !== "undefined") { $("#bHost").disabled = false; $("#bJoin").disabled = false; netNote.textContent = "Một người bấm Tạo phòng rồi gửi mã 4 chữ cho người kia. Chủ phòng chọn 1v1 hay 5v5; mỗi người dùng cầu thủ/đội mình đã chọn. Nếu không vào được, thử đổi sang wifi."; }
 else netNote.textContent = "Không tải được thư viện online. Kiểm tra mạng rồi tải lại trang.";
 function leaveRoom() { clearTimeout(joinTimer); try { conn && conn.close(); } catch (e) {} try { peer && peer.destroy(); } catch (e) {} conn = null; peer = null; buf = []; gIn = {}; gDefs = null; lastRecv = 0; }
 function newCode() { const L = "ABCDEFGHJKMNPQRSTUVWXYZ"; return Array.from({ length: 4 }, () => L[(Math.random() * L.length) | 0]).join(""); }
@@ -1225,26 +1378,28 @@ function hostRoom() {
     c.on("data", d => {
       if (!d || typeof d !== "object") return;
       lastRecv = performance.now();
-      if (d.t === "hi" && mode === "hostwait") { mode = "host"; me = 0; S = newState([getDef(myPick), cleanDef(d.def)], 1, winTarget); enterGame(); sendSetup(); }
-      if (d.t === "i" && d.i && typeof d.i === "object") gIn = { x: +d.i.x || 0, z: +d.i.z || 0, a: !!d.i.a, ac: d.i.ac | 0, bc: d.i.bc | 0, cc: d.i.cc | 0 };
+      if (d.t === "hi" && mode === "hostwait") { mode = "host"; me = 0; myTeam = 0; AI5.length = 0;
+        const gt = TM[d.tm] && d.tm !== myTeamId ? d.tm : TEAMS.find(t => t.id !== myTeamId).id;
+        S = game5 ? newState(teamFive(myTeamId).concat(teamFive(gt)), 1, winTarget) : newState([getDef(myPick), cleanDef(d.def)], 1, winTarget); enterGame(); sendSetup(); }
+      if (d.t === "i" && d.i && typeof d.i === "object") gIn = { x: +d.i.x || 0, z: +d.i.z || 0, a: !!d.i.a, ac: d.i.ac | 0, bc: d.i.bc | 0, cc: d.i.cc | 0, sw: d.i.sw | 0 };
     });
     c.on("close", () => { if (mode === "host") { toast("Bạn kia đã rời phòng"); toMenu(); } else conn = null; });
   });
 }
 function joinRoom(code) {
-  leaveRoom(); netNote.textContent = "Đang vào phòng " + code + "…"; mode = "guestwait"; me = 1;
+  leaveRoom(); netNote.textContent = "Đang vào phòng " + code + "…"; mode = "guestwait"; me = 1; myTeam = 1;
   peer = new Peer({ debug: 0, config: ICE });
   const fail = m => { if (mode === "guestwait") { netNote.textContent = m; leaveRoom(); mode = "menu"; } };
   joinTimer = setTimeout(() => fail("Không kết nối được tới phòng " + code + ". Kiểm tra mã, hoặc thử đổi sang wifi."), 15000);
   peer.on("error", e => fail(e.type === "peer-unavailable" ? "Không tìm thấy phòng " + code + "." : "Lỗi kết nối (" + e.type + ")."));
   peer.on("open", () => {
     conn = peer.connect(PREFIX + code.toLowerCase(), { serialization: "json" });
-    conn.on("open", () => { conn.send({ t: "hi", def: getDef(myPick) }); netNote.textContent = "Đã vào phòng, đang chờ chủ phòng…"; });
+    conn.on("open", () => { conn.send({ t: "hi", def: getDef(myPick), tm: myTeamId }); netNote.textContent = "Đã vào phòng, đang chờ chủ phòng…"; });
     conn.on("data", d => {
       if (!d || typeof d !== "object") return;
       lastRecv = performance.now();
       if (d.t === "full") { fail("Phòng " + code + " đã đủ 2 người."); return; }
-      if (d.t === "d" && Array.isArray(d.d)) gDefs = [cleanDef(d.d[0]), cleanDef(d.d[1])];
+      if (d.t === "d" && Array.isArray(d.d) && (d.d.length === 2 || d.d.length === 10)) gDefs = d.d.map(cleanDef);
       if (d.t === "g" && d.g && gDefs) {
         const v = unpack(d.g); v.def = gDefs; buf.push({ t: performance.now(), v }); if (buf.length > 30) buf.shift();
         if (mode === "guestwait") { clearTimeout(joinTimer); mode = "guest"; enterGame(); }
@@ -1260,11 +1415,12 @@ $("#inCode").addEventListener("input", e => { e.target.value = e.target.value.to
 $("#bJoin").onclick = () => { audio(); const code = $("#inCode").value.trim().toUpperCase(); if (code.length !== 4) { netNote.textContent = "Mã phòng gồm 4 chữ cái."; return; } joinRoom(code); };
 function pack(S) {
   return { s: S.sc, ps: S.ps, ph: S.ph, c: r2(S.clk), cl: S.clr ? 1 : 0, w: S.win, wt: S.wt, m: [S.mid, S.msg, S.gm], f: [S.fx, S.fxt], a: [S.adm.noclk ? 1 : 0],
-    b: [S.b.st, S.b.h, r2(S.b.x), r2(S.b.y), r2(S.b.z), S.b.g], p: S.p.map(p => [r2(p.x), r2(p.z), r2(p.f), r2(p.jy), r2(p.ch), p.chg ? 1 : 0, p.stun > 0 ? 1 : 0, Math.round(p.sta), p.fall > 0 ? 1 : 0, p.dk ? 1 : 0]) };
+    k: S.ctrl, b: [S.b.st, S.b.h, r2(S.b.x), r2(S.b.y), r2(S.b.z), S.b.g, S.b.lt], p: S.p.map(p => [r2(p.x), r2(p.z), r2(p.f), r2(p.jy), r2(p.ch), p.chg ? 1 : 0, p.stun > 0 ? 1 : 0, Math.round(p.sta), p.fall > 0 ? 1 : 0, p.dk ? 1 : 0]) };
 }
 function unpack(g) {
   return { mode: "game", sc: g.s, ps: g.ps, ph: g.ph, clk: g.c, clr: !!g.cl, win: g.w, wt: g.wt, mid: g.m[0], msg: String(g.m[1] || ""), gm: g.m[2], fx: g.f[0], fxt: String(g.f[1] || ""), adm: { noclk: !!(g.a && g.a[0]) },
-    b: { st: g.b[0], h: g.b[1], x: g.b[2], y: g.b[3], z: g.b[4], g: g.b[5] }, p: g.p.map(a => ({ x: a[0], z: a[1], f: a[2], jy: a[3], ch: a[4], chg: !!a[5], stun: a[6], sta: a[7], fall: a[8], dk: a[9] })) };
+    ctrl: Array.isArray(g.k) ? g.k : [0, 1], tm: g.p.map((_, i) => g.p.length > 2 ? (i < 5 ? 0 : 1) : i),
+    b: { st: g.b[0], h: g.b[1], x: g.b[2], y: g.b[3], z: g.b[4], g: g.b[5], lt: g.b[6] | 0 }, p: g.p.map(a => ({ x: a[0], z: a[1], f: a[2], jy: a[3], ch: a[4], chg: !!a[5], stun: a[6], sta: a[7], fall: a[8], dk: a[9] })) };
 }
 function lerpAng(a, b, t) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * t; }
 function interp(now) {
@@ -1284,8 +1440,30 @@ function netSend(now) {
   if (!conn || !conn.open || now - lastSend < 33) return; lastSend = now;
   try {
     if (mode === "host") { conn.send({ t: "g", g: pack(S) }); if (now - lastSetup > 2000) { lastSetup = now; sendSetup(); } }
-    else if (mode === "guest") conn.send({ t: "i", i: { x: IN.x, z: IN.z, a: IN.a, ac: IN.ac, bc: IN.bc, cc: IN.cc } });
+    else if (mode === "guest") conn.send({ t: "i", i: { x: IN.x, z: IN.z, a: IN.a, ac: IN.ac, bc: IN.bc, cc: simCC, sw: swC } });
   } catch (e) {}
+}
+
+// ═════════════════ ĐIỀU KHIỂN 5v5: ai đang được điều khiển, đổi người ═════════════════
+let simCC = 0, lastCC = 0, swC = 0, lastGSw = 0, lastBallKey = "";
+function handleCC(V, team) {
+  if (IN.cc === lastCC) return; lastCC = IN.cc;
+  const five = V.p.length > 2, b = V.b, defending = five && b.st === "held" && V.tm[b.h] !== team;
+  if (defending) { swC++; if (mode !== "guest") switchCtrl(V, team); } else simCC++;
+}
+function switchCtrl(S, team) {
+  const b = S.b, cur = S.ctrl[team]; let best = -1, bd = 1e9;
+  S.p.forEach((p, k) => { if (S.tm[k] !== team || k === cur) return; const d = dist2(p, b); if (d < bd) { bd = d; best = k; } });
+  if (best >= 0) S.ctrl[team] = best;
+}
+function autoCtrl(S) {
+  const b = S.b, key = b.st + ":" + b.h + ":" + S.ps;
+  if (key === lastBallKey) return; lastBallKey = key;
+  for (const t of [0, 1]) {
+    if (b.st === "held" && S.tm[b.h] === t) S.ctrl[t] = b.h;
+    else if (b.st === "held") S.ctrl[t] = manOf(S, b.h);
+    else if (b.st === "loose") S.ctrl[t] = nearestOf(S, t, b);
+  }
 }
 
 // ═════════════════ VÒNG LẶP ═════════════════
@@ -1298,10 +1476,19 @@ function frame(now) {
   let V;
   if (mode === "solo" || mode === "host") {
     const mine = readInput();
+    handleCC(S, myTeam);
+    if (mode === "host" && gi && (gi.sw | 0) !== lastGSw) { lastGSw = gi.sw | 0; if (S.five) switchCtrl(S, 1); }
     if (!paused) {
       acc += dt * S.adm.spd;
-      while (acc >= 1 / 60) { const other = mode === "solo" ? botInput(S, 1, bot, 1 / 60) : gi || {}; step(S, [mine, other], 1 / 60); acc -= 1 / 60; }
+      while (acc >= 1 / 60) {
+        const human = Object.assign({}, mine, { cc: simCC });
+        let inp;
+        if (S.five) { autoCtrl(S); inp = S.p.map((_, k) => k === S.ctrl[0] ? human : (mode === "host" && k === S.ctrl[1] ? (gi || {}) : aiInput(S, k, 1 / 60))); }
+        else inp = [human, mode === "solo" ? botInput(S, 1, bot, 1 / 60) : gi || {}];
+        step(S, inp, 1 / 60); acc -= 1 / 60;
+      }
     }
+    me = S.five ? S.ctrl[myTeam] : myTeam;
     if (mode === "host") netSend(now);
     V = S; hud(V);
   } else if (mode === "contest") {
@@ -1309,9 +1496,10 @@ function frame(now) {
     if (!paused) { acc += dt * S.adm.spd; while (acc >= 1 / 60) { contestStep(S, mine, 1 / 60); acc -= 1 / 60; } }
     V = S; V.clk = S.ct; hud(V);
   } else if (mode === "guest") {
-    readInput(); netSend(now);
+    readInput();
     V = buf.length ? interp(now) : null;
-    if (V) hud(V);
+    if (V) { me = V.p.length > 2 ? V.ctrl[myTeam] : myTeam; handleCC(V, myTeam); hud(V); }
+    netSend(now);
   } else {
     acc += dt;
     while (acc >= 1 / 60) { step(idle, [botInput(idle, 0, idleBot[0], 1 / 60), botInput(idle, 1, idleBot[1], 1 / 60)], 1 / 60); acc -= 1 / 60; }
