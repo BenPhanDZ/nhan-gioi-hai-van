@@ -47,7 +47,7 @@ button{font-family:inherit;cursor:pointer}
 .btn.off{filter:grayscale(.8) brightness(.8)}
 
 /* ── overlays ── */
-.ov{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:rgba(8,5,26,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:calc(env(safe-area-inset-top,0px) + 14px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(12px,env(safe-area-inset-left,0px));overflow:auto;touch-action:pan-y}
+.ov{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:rgba(8,5,26,.78);padding:calc(env(safe-area-inset-top,0px) + 14px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(12px,env(safe-area-inset-left,0px));overflow:auto;touch-action:pan-y}
 .card{width:min(420px,100%);background:linear-gradient(170deg,#2a1d6c,#140e38);border:1px solid var(--line);border-radius:24px;padding:18px 16px;box-shadow:0 30px 60px rgba(0,0,0,.5);text-align:center}
 .card.wide{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;text-align:left}
 .logo{font-size:36px;font-weight:800;line-height:.95;background:linear-gradient(180deg,#ffe08a,#ff6a00);-webkit-background-clip:text;background-clip:text;color:transparent;text-wrap:balance}
@@ -113,7 +113,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="pts" id="s0">0</div>
     <div class="mid"><b id="midL">GIỜ</b><span id="clk">15</span></div>
     <div class="pts" id="s1">0</div>
-    <div class="who" style="text-align:right"><b id="nm1">-</b><small id="ov1">OVR</small><i><u id="st1"></u></i></div><div class="av" id="av1">?</div>
+    <div class="who" id="who1" style="text-align:right"><b id="nm1">-</b><small id="ov1">OVR</small><i><u id="st1"></u></i></div><div class="av" id="av1">?</div>
   </div>
   <div id="hint"></div>
   <div id="tl"><button class="ib" id="bAdm">⚙️ ADMIN</button></div>
@@ -202,6 +202,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="sub" id="pauseNote"></div>
     <button class="big o" id="bResume">Chơi tiếp</button>
     <button class="big g" id="bCam2">🎥 Đổi góc camera</button>
+    <button class="big g" id="bQ">Đồ hoạ: Tự động</button>
     <button class="big g" id="bQuit">Về menu</button>
   </div>
 </div>
@@ -586,7 +587,10 @@ function botInput(S, i, B, dt) {
 // ═════════════════ ĐỒ HOẠ 3D ═════════════════
 const cv = $("#cv");
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
-R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+let GQ = store.get("ss27_q") || "auto";
+const MAXPR = Math.min(devicePixelRatio || 1, 2);
+let curPR = GQ === "low" ? 1 : GQ === "high" ? MAXPR : Math.min(MAXPR, 1.5);
+R.setPixelRatio(curPR);
 R.outputEncoding = THREE.sRGBEncoding;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0e0b2a);
@@ -734,7 +738,7 @@ for (let r = 0; r < 5; r++) {
 const blob = (r, o) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.01; scene.add(m); return m; };
 const ballSh = blob(BALL_R, 0.3);
 // vệt lửa xanh khi GREEN
-const trail = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0x6dff6d, transparent: true, opacity: 0, depthWrite: false })); scene.add(m); trail.push({ m, life: 0 }); }
+const trail = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0x6dff6d, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); trail.push({ m, life: 0 }); }
 let trailI = 0;
 
 // cầu thủ
@@ -781,7 +785,7 @@ function camFit() {
 addEventListener("resize", camFit); camFit();
 function toggleCam() { camMode = camMode === "diag" ? "side" : "diag"; store.set("ss27_cam", camMode); camFit(); toast(camMode === "diag" ? "Camera: Nhìn chéo" : "Camera: Truyền hình"); }
 
-let dribT = 0, netSw = 0, rimShake = 0, ctCam = false;
+let dribT = 0, netSw = 0, rimShake = 0, ctCam = false, crowdT = 0;
 function render(V, dt) {
   dribT += dt;
   ensureModels(V.def);
@@ -823,7 +827,7 @@ function render(V, dt) {
   ballSh.position.set(ball.position.x, 0.013, ball.position.z); ballSh.scale.setScalar(1 + ball.position.y * 0.15); ballSh.material.opacity = Math.max(0.08, 0.3 - ball.position.y * 0.05);
   // vệt lửa xanh
   if (b.g && b.st === "air") { const t = trail[trailI++ % trail.length]; t.m.position.copy(ball.position); t.life = 1; }
-  for (const t of trail) { if (t.life > 0) { t.life -= dt * 2.4; t.m.material.opacity = Math.max(0, t.life * 0.75); t.m.scale.setScalar(0.4 + t.life); } }
+  for (const t of trail) { if (t.life > 0) { t.life -= dt * 2.4; t.m.material.opacity = Math.max(0, t.life * 0.75); t.m.scale.setScalar(0.4 + t.life); } t.m.visible = t.life > 0; }
   // lưới, vành, camera
   netSw = Math.max(0, netSw - dt * 2.5); net.scale.set(1 - netSw * 0.15, 1 + netSw * 0.35, 1 - netSw * 0.15); net.rotation.y += netSw * dt * 4;
   rimShake = Math.max(0, rimShake - dt * 3); rimG.position.y = HOOP.y - Math.sin(dribT * 60) * 0.04 * rimShake - rimShake * 0.06; rimG.rotation.x = rimShake * 0.25;
@@ -843,8 +847,9 @@ function render(V, dt) {
   // khán giả
   crowd.hype = Math.max(0, crowd.hype - dt * 0.5);
   const amp = 0.04 + crowd.hype * 0.35;
+  crowdT += dt; if (crowdT > 1 / 30) { crowdT = 0;
   crowd.base.forEach((q, i) => { crowd.m4.makeTranslation(q[0], q[1] + Math.max(0, Math.sin(dribT * (5 + crowd.hype * 6) + q[3])) * amp, q[2]); crowd.inst.setMatrixAt(i, crowd.m4); });
-  crowd.inst.instanceMatrix.needsUpdate = true;
+  crowd.inst.instanceMatrix.needsUpdate = true; }
   R.render(scene, cam);
 }
 const _v = new THREE.Vector3();
@@ -981,6 +986,16 @@ $("#bAgain").onclick = () => {
 $("#bPause").onclick = () => { paused = mode === "solo" || mode === "contest"; $("#pauseNote").textContent = paused ? "" : "Trận online không tạm dừng được, trận vẫn đang chạy."; show("#ovPause", 1); };
 $("#bResume").onclick = () => { paused = false; show("#ovPause", 0); };
 $("#bCam").onclick = toggleCam; $("#bCam2").onclick = toggleCam;
+const QN = { auto: "Tự động", high: "Cao (nét)", low: "Thấp (mượt)" };
+function applyQ() { curPR = GQ === "low" ? 1 : GQ === "high" ? MAXPR : Math.min(MAXPR, 1.5); R.setPixelRatio(curPR); camFit(); $("#bQ").textContent = "Đồ hoạ: " + QN[GQ]; }
+$("#bQ").onclick = () => { GQ = GQ === "auto" ? "low" : GQ === "low" ? "high" : "auto"; store.set("ss27_q", GQ); applyQ(); };
+$("#bQ").textContent = "Đồ hoạ: " + QN[GQ];
+let ftEma = 16, ftN = 0;
+function autoQ(dtms) {
+  if (GQ !== "auto" || mode === "menu") return;
+  ftEma = ftEma * 0.95 + dtms * 0.05; ftN++;
+  if (ftN > 120 && ftEma > 21 && curPR > 1) { curPR = Math.max(1, curPR - 0.25); R.setPixelRatio(curPR); camFit(); ftN = 0; }
+}
 
 // ═════════════════ MyCAREER ═════════════════
 const HAIRS = ["#111111", "#4a2c17", "#8a5a2b", "#e8c88f", "#d1495b", "#3b82f6"], BANDS = ["#ffffff", "#ff3b3b", "#ffd23b", "#38d17a", "#3b82f6", "#111111"], COLS = ["#ff7a1a", "#1e7ae5", "#d62839", "#7b2cbf", "#2a9d4b", "#111827"];
@@ -1068,22 +1083,26 @@ function toast(m, green) { const t = $("#toast"); t.textContent = m; t.classList
 function arcPath(r, a0, a1) { const cx = 4, cy = 46, p = a => [cx + Math.cos(a) * r, cy - Math.sin(a) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
 const A0 = -1.25, A1 = 1.25, chA = c => A0 + (A1 - A0) * clamp(c / 1.15, 0, 1);
 $("#mBg").setAttribute("d", arcPath(36, A0, A1));
+const HC = {};
+function setT(id, v) { if (HC[id] !== v) { HC[id] = v; $(id).textContent = v; } }
+function setP(id, k, v) { const key = id + k; if (HC[key] !== v) { HC[key] = v; $(id).style[k] = v; } }
+function setC(id, c, on) { const key = id + c; if (HC[key] !== on) { HC[key] = on; $(id).classList.toggle(c, on); } }
 function hud(V) {
   const D = V.def;
   for (let i = 0; i < 2; i++) {
-    const d = D[i]; $("#nm" + i).textContent = d.n.split(" ").slice(-2).join(" "); $("#ov" + i).textContent = "OVR " + d.o;
-    const av = $("#av" + i); av.textContent = String(d.n).split(" ").slice(-1)[0].slice(0, 2).toUpperCase(); av.style.background = `linear-gradient(160deg,${d.col},${shade(d.col, -0.35)})`;
-    av.classList.toggle("on", V.ps === i && V.mode !== "contest"); $("#st" + i).style.width = clamp(V.p[i].sta, 0, 100) + "%";
+    const d = D[i]; setT("#nm" + i, d.n.split(" ").slice(-2).join(" ")); setT("#ov" + i, "OVR " + d.o);
+    setT("#av" + i, String(d.n).split(" ").slice(-1)[0].slice(0, 2).toUpperCase()); setP("#av" + i, "background", `linear-gradient(160deg,${d.col},${shade(d.col, -0.35)})`);
+    setC("#av" + i, "on", V.ps === i && V.mode !== "contest"); setP("#st" + i, "width", Math.round(clamp(V.p[i].sta, 0, 100)) + "%");
   }
-  if (V.mode === "contest") { $("#s0").textContent = V.cs; $("#s1").textContent = (V.rk + 1) + "/5"; $("#midL").textContent = "GIÂY"; }
-  else { $("#s0").textContent = V.sc[0]; $("#s1").textContent = V.sc[1]; $("#midL").textContent = "GIỜ"; }
-  $("#score").querySelectorAll(".who")[1].style.visibility = V.mode === "contest" ? "hidden" : "visible"; $("#av1").style.visibility = V.mode === "contest" ? "hidden" : "visible";
-  const c = Math.max(0, Math.ceil(V.clk)); const ce = $("#clk"); ce.textContent = V.adm && V.adm.noclk && V.mode !== "contest" ? "∞" : c; ce.classList.toggle("low", c <= 5);
+  if (V.mode === "contest") { setT("#s0", String(V.cs)); setT("#s1", (V.rk + 1) + "/5"); setT("#midL", "GIÂY"); }
+  else { setT("#s0", String(V.sc[0])); setT("#s1", String(V.sc[1])); setT("#midL", "GIỜ"); }
+  const vis = V.mode === "contest" ? "hidden" : "visible"; setP("#who1", "visibility", vis); setP("#av1", "visibility", vis);
+  const c = Math.max(0, Math.ceil(V.clk)); setT("#clk", V.adm && V.adm.noclk && V.mode !== "contest" ? "∞" : String(c)); setC("#clk", "low", c <= 5);
   const mine = V.b.st === "held" && V.b.h === me, def = V.b.st === "held" && V.b.h !== me && V.mode !== "contest";
   const dunk = mine && V.mode !== "contest" && !V.clr && Math.hypot(V.p[me].x - HOOP.x, V.p[me].z - HOOP.z) < 2.7 && (D[me].s.d >= 75 || D[me].bd.poster);
-  $("#bA").textContent = dunk ? "ÚP RỔ" : mine ? "NÉM" : def ? "CHẶN" : "NHẢY";
-  $("#bB").textContent = mine ? "LỪA" : "CƯỚP"; $("#bB").classList.toggle("off", (!mine && !def) || V.mode === "contest");
-  $("#bC").classList.toggle("off", V.mode === "contest" || mine && !dunk);
+  setT("#bA", dunk ? "ÚP RỔ" : mine ? "NÉM" : def ? "CHẶN" : "NHẢY");
+  setT("#bB", mine ? "LỪA" : "CƯỚP"); setC("#bB", "off", (!mine && !def) || V.mode === "contest");
+  setC("#bC", "off", V.mode === "contest" || mine && !dunk);
   let h = "";
   if (V.mode === "contest") h = V.mv > 0 ? "Sang giá tiếp theo…" : V.b.mb ? "Money Ball: 2 điểm!" : "Giữ NÉM, thả khi kim vào vùng xanh";
   else if (V.ph === "check") h = V.ps === me ? "Chạm NÉM để giao bóng" : "Phòng thủ!";
@@ -1092,13 +1111,14 @@ function hud(V) {
   else if (mine) h = "Giữ NÉM, thả khi kim vào vùng xanh";
   else if (def) h = "Áp sát · CƯỚP hoặc CHẶN khi đối thủ ném";
   else h = "Tranh bóng bật bảng! Bấm NHẢY";
-  $("#hint").textContent = h;
+  setT("#hint", h);
   const p = V.p[me], mt = $("#meter");
   if (p.chg) {
     const [sx, sy] = toScreen(p.x, 2.6 + p.jy, p.z); mt.style.display = "block"; mt.style.left = (sx + 34) + "px"; mt.style.top = (sy + 46) + "px";
     const W = greenW(D[me], is3(p)); $("#mGr").setAttribute("d", arcPath(36, chA(GREEN_C - W / 2), chA(GREEN_C + W / 2)));
     $("#mFi").setAttribute("d", arcPath(36, A0, chA(Math.max(0.02, p.ch))));
-  } else mt.style.display = "none";
+    HC.meter = 1;
+  } else if (HC.meter) { HC.meter = 0; mt.style.display = "none"; }
   if (V.mid !== lastMid) { if (lastMid !== -1 && V.msg) toast(V.msg, V.gm); lastMid = V.mid; }
   if (V.fx !== lastFx) { if (lastFx !== -1 && SFX[V.fxt]) SFX[V.fxt](); lastFx = V.fx; }
   if (V.ph === "over" && $("#ovOver").hidden) showOver(V);
@@ -1224,7 +1244,7 @@ function netSend(now) {
 let last = performance.now(), acc = 0, idle = newState([DB[7], DB[6]], 0, 11), idleBot = [mkBot(), mkBot()];
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawms = now - last; let dt = Math.min(0.05, rawms / 1000); last = now; autoQ(rawms);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $("#toast").classList.remove("show"); }
   const gi = netTick(now);
   let V;
