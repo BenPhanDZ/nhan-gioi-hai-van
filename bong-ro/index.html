@@ -494,6 +494,8 @@ function step(S, inp, dt) {
   for (let i = 0; i < S.N; i++) {
     const p = S.p[i], I = inp[i] || {}, d = S.def[i];
     const holder = b.st === "held" && b.h === i;
+    // đổi nguồn điều khiển (người ↔ máy, đổi người): đồng bộ bộ đếm, không coi là vừa bấm nút
+    const src = I.src || "x"; if (p.src !== src) { p.src = src; p.pa = I.ac | 0; p.pb = I.bc | 0; p.pc = I.cc | 0; p.pd = I.dc | 0; }
     const aPress = (I.ac | 0) !== p.pa, bPress = (I.bc | 0) !== p.pb, cPress = (I.cc | 0) !== p.pc;
     p.pa = I.ac | 0; p.pb = I.bc | 0; p.pc = I.cc | 0;
     p.cd = Math.max(0, p.cd - dt); p.bst = Math.max(0, p.bst - dt); p.stun = Math.max(0, p.stun - dt); p.fall = Math.max(0, p.fall - dt);
@@ -602,7 +604,7 @@ function passBall(S, i, dx, dz, alley) {
   if (oop) t.cut = Math.max(t.cut || 0, 1);
   S.pass = { from: i, to: best, x0: p.x, z0: p.z, tx, tz, t: 0, dur: oop ? 0.62 : lob ? Math.max(0.4, L / 11) : Math.max(0.22, L / 15), oop, lob, bnc };
   Object.assign(S.b, { st: "pass", lt: i, x: p.x, y: 1.3, z: p.z, g: 0 });
-  p.f = Math.atan2(tx - p.x, tz - p.z); fx(S, "pass");
+  p.f = Math.atan2(tx - p.x, tz - p.z); fx(S, "pass"); S.holdT = 0; S.lastH = -1; p.pAnim = 0.3;
 }
 function passFlight(S, dt) {
   const P = S.pass, b = S.b; P.t += dt;
@@ -789,7 +791,7 @@ const SPOTS = [[0, 7.3], [-5.3, 4.5], [5.3, 4.5], [-6.9, 0], [6.9, 0], [-2.2, 1.
 function mkBot(lv) { return { a: false, ac: 0, bc: 0, cc: 0, tgt: null, tt: 0, aim: 0.8, react: 0, lv: lv == null ? 1 : lv, pt: 0 }; }
 // cầu thủ cầm bóng hoặc kèm người cầm bóng (dùng cho cả 1v1 và người được điều khiển của đội máy trong 5v5)
 function botInput(S, i, B, dt) {
-  const p = S.p[i], b = S.b, d = S.def[i], out = { x: 0, z: 0, a: B.a, ac: B.ac, bc: B.bc, cc: B.cc, dc: B.dc || 0 };
+  const p = S.p[i], b = S.b, d = S.def[i], out = { x: 0, z: 0, a: B.a, ac: B.ac, bc: B.bc, cc: B.cc, dc: B.dc || 0, src: "b" + i };
   const go = (tx, tz, slow) => { const dx = tx - p.x, dz = tz - p.z, dd = Math.hypot(dx, dz); if (dd > 0.25) { const s = slow && dd < 1 ? dd : 1; out.x = dx / dd * s; out.z = dz / dd * s; } return dd; };
   B.tt += dt; B.pt += dt;
   if (S.ph !== "play" || p.dk) { B.a = out.a = false; return out; }
@@ -800,10 +802,10 @@ function botInput(S, i, B, dt) {
     // 5v5: chuyền khi bị kèm sát hoặc có đồng đội trống gần rổ
     if (S.five && B.pt > 0.6) {   // ưu tiên chuyền cho người đang cắt rổ, alley-oop nếu người đó úp rổ được
       const cutter = mates(S, i).find(k => S.p[k].cut > 0 && Math.min(...foes(S, i).map(f => dist2(S.p[f], S.p[k]))) > 1.1);
-      if (cutter != null && Math.random() < dt * 5) { out.cc = ++B.cc; B.pt = 0; out.a = DUNKER(S.def[cutter]); const t = S.p[cutter]; out.x = t.x - p.x; out.z = t.z - p.z; const n = Math.hypot(out.x, out.z) || 1; out.x /= n; out.z /= n; return out; }
+      if (cutter != null && S.holdT > 0.5 && Math.random() < dt * 5) { out.cc = ++B.cc; B.pt = 0; out.a = DUNKER(S.def[cutter]); const t = S.p[cutter]; out.x = t.x - p.x; out.z = t.z - p.z; const n = Math.hypot(out.x, out.z) || 1; out.x /= n; out.z /= n; return out; }
     }
     if (S.five && S.full && !S.scr && qd < 1.4 && Math.random() < dt * 0.25) out.dc = (B.dc = (B.dc || 0) + 1);
-    if (S.five && B.pt > 1.2) {
+    if (S.five && B.pt > 1.2 && S.holdT > 1.0) {
       const M = mates(S, i); let bestOpen = 0, bk = -1;
       for (const k of M) { const o = Math.min(...foes(S, i).map(f => dist2(S.p[f], S.p[k]))); if (o > bestOpen) { bestOpen = o; bk = k; } }
       if (bk >= 0 && ((qd < 1.2 && bestOpen > 1.8) || (S.clr && bestOpen > 2.5 && is3(S.p[bk])) || (bestOpen > 2.6 && dH(S.p[bk]) < 3 && Math.random() < dt * 3))) {
@@ -865,16 +867,16 @@ function offBall(S, i, B, dt, out, go) {
 function aiInput(S, i, dt) {
   const B = AI5[i] || (AI5[i] = mkBot(1));
   const b = S.b, p = S.p[i];
-  const goTo = (tx, tz) => { const out = { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc }, dx = tx - p.x, dz = tz - p.z, n = Math.hypot(dx, dz); if (n > 0.2) { out.x = dx / n; out.z = dz / n; } return out; };
+  const goTo = (tx, tz) => { const out = { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc, dc: B.dc || 0, src: "b" + i }, dx = tx - p.x, dz = tz - p.z, n = Math.hypot(dx, dz); if (n > 0.2) { out.x = dx / n; out.z = dz / n; } return out; };
   if (S.ph === "play" && S.scr && S.scr.by === i) {
     if (S.scr.ph === "go") return goTo(S.scr.tx, S.scr.tz);
-    if (S.scr.ph === "set") return { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc };
+    if (S.scr.ph === "set") return { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc, dc: B.dc || 0, src: "b" + i };
     if (S.scr.ph === "roll" && !(b.st === "held" && b.h === i)) return goTo(HOOP.x + (p.x > 0 ? 0.7 : -0.7), hz(1.0));
   }
   if (S.ph === "play" && p.cut > 0 && b.st === "held" && S.tm[b.h] === S.tm[i] && b.h !== i) return goTo(HOOP.x + (p.x > 0 ? 0.6 : -0.6), hz(0.9));
   if (S.ph === "play" && b.st === "loose") { // chỉ người gần bóng nhất mỗi đội lao vào tranh
     const near = nearestOf(S, S.tm[i], b);
-    if (near !== i) { const out = { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc }; const p = S.p[i], dx = HOOP.x - p.x, dz = hz(2.5) - p.z, n = Math.hypot(dx, dz); if (n > 1.5) { out.x = dx / n * 0.5; out.z = dz / n * 0.5; } return out; }
+    if (near !== i) { const out = { x: 0, z: 0, a: false, ac: B.ac, bc: B.bc, cc: B.cc, dc: B.dc || 0, src: "b" + i }; const p = S.p[i], dx = HOOP.x - p.x, dz = hz(2.5) - p.z, n = Math.hypot(dx, dz); if (n > 1.5) { out.x = dx / n * 0.5; out.z = dz / n * 0.5; } return out; }
   }
   if (S.ph === "play" && b.st === "air" && S.tm[i] !== S.tm[b.lt]) { // phòng thủ: người kèm người ném nhảy chặn
     const out = botInput(S, i, B, dt); return out;
@@ -1119,6 +1121,7 @@ let dribT = 0, netSw = 0, rimShake = 0, ctCam = false, crowdT = 0, fullCam = fal
 const camLook = { x: 0, z: 0 };
 function render(V, dt) {
   dribT += dt; useHoop(V);
+  if (V.pass) { V.pass_from = V.pass.from; V.pass_to = V.pass.to; }
   ensureModels(V.def);
   for (let i = 0; i < V.p.length; i++) {
     const p = V.p[i], m = P3[i];
@@ -1132,7 +1135,9 @@ function render(V, dt) {
     m.body.position.y += Math.abs(Math.cos(m.ph)) * 0.06 * run;
     const holder = V.b.st === "held" && V.b.h === i;
     m.aL.rotation.z = m.aR.rotation.z = 0;
-    if (p.chg || p.dk) { m.aL.rotation.x = m.aR.rotation.x = -2.8; m.aL.rotation.z = -0.2; m.aR.rotation.z = 0.2; }
+    if (V.b.st === "pass" && V.pass_from === i) { m.aL.rotation.x = m.aR.rotation.x = -1.5; m.aL.rotation.z = -0.15; m.aR.rotation.z = 0.15; }
+    else if (V.b.st === "pass" && V.pass_to === i) { m.aL.rotation.x = m.aR.rotation.x = -1.3; m.aL.rotation.z = -0.45; m.aR.rotation.z = 0.45; }
+    else if (p.chg || p.dk) { m.aL.rotation.x = m.aR.rotation.x = -2.8; m.aL.rotation.z = -0.2; m.aR.rotation.z = 0.2; }
     else if (holder) { m.aR.rotation.x = -0.6 + Math.sin(dribT * 10) * 0.35; m.aL.rotation.x = -sw * 0.8; }
     else if (V.tm[i] !== V.ps && V.b.st === "held") { m.aL.rotation.x = m.aR.rotation.x = -1.2; m.aL.rotation.z = -0.9; m.aR.rotation.z = 0.9; }
     else { m.aL.rotation.x = -sw * 0.8; m.aR.rotation.x = sw * 0.8; }
@@ -1222,7 +1227,7 @@ const SFX = {
 };
 
 // ═════════════════ ĐIỀU KHIỂN ═════════════════
-const IN = { x: 0, z: 0, a: false, ac: 0, bc: 0, cc: 0, dc: 0, hu: 1 };
+const IN = { x: 0, z: 0, a: false, ac: 0, bc: 0, cc: 0, dc: 0, hu: 1, src: "h" };
 const keys = {};
 const joy = $("#joy"), knob = $("#knob");
 let joyId = null, jc = [0, 0];
@@ -1622,7 +1627,7 @@ function hostRoom() {
       if (d.t === "hi" && mode === "hostwait") { mode = "host"; me = 0; myTeam = 0; AI5.length = 0;
         const gt = TM[d.tm] && d.tm !== myTeamId ? d.tm : TEAMS.find(t => t.id !== myTeamId).id;
         S = game5 ? Object.assign(newState(teamFive(myTeamId).concat(teamFive(gt)), 1, winTarget, "game", { full: true, qlen: qLen }), { onBreak }) : newState([getDef(myPick), cleanDef(d.def)], 1, winTarget); enterGame(); sendSetup(); }
-      if (d.t === "i" && d.i && typeof d.i === "object") gIn = { x: +d.i.x || 0, z: +d.i.z || 0, a: !!d.i.a, ac: d.i.ac | 0, bc: d.i.bc | 0, cc: d.i.cc | 0, sw: d.i.sw | 0, dc: d.i.dc | 0, hu: 1 };
+      if (d.t === "i" && d.i && typeof d.i === "object") gIn = { x: +d.i.x || 0, z: +d.i.z || 0, a: !!d.i.a, ac: d.i.ac | 0, bc: d.i.bc | 0, cc: d.i.cc | 0, sw: d.i.sw | 0, dc: d.i.dc | 0, hu: 1, src: "g" };
     });
     c.on("close", () => { if (mode === "host") { toast("Bạn kia đã rời phòng"); toMenu(); } else conn = null; });
   });
@@ -1656,11 +1661,11 @@ $("#inCode").addEventListener("input", e => { e.target.value = e.target.value.to
 $("#bJoin").onclick = () => { audio(); const code = $("#inCode").value.trim().toUpperCase(); if (code.length !== 4) { netNote.textContent = "Mã phòng gồm 4 chữ cái."; return; } joinRoom(code); };
 function pack(S) {
   return { s: S.sc, ps: S.ps, ph: S.ph, c: r2(S.clk), cl: S.clr ? 1 : 0, w: S.win, wt: S.wt, m: [S.mid, S.msg, S.gm], f: [S.fx, S.fxt], a: [S.adm.noclk ? 1 : 0],
-    fl: [S.full ? 1 : 0, S.q, r2(S.gclk), r2(S.bc8)], k: S.ctrl, b: [S.b.st, S.b.h, r2(S.b.x), r2(S.b.y), r2(S.b.z), S.b.g, S.b.lt], p: S.p.map(p => [r2(p.x), r2(p.z), r2(p.f), r2(p.jy), r2(p.ch), p.chg ? 1 : 0, p.stun > 0 ? 1 : 0, Math.round(p.sta), p.fall > 0 ? 1 : 0, p.dk ? 1 : 0, p.cut > 0 ? 1 : 0, p.lock ? 1 : 0, p.scrSet ? 1 : 0]), st: S.ph === "over" ? S.stt : undefined };
+    fl: [S.full ? 1 : 0, S.q, r2(S.gclk), r2(S.bc8)], pp: S.pass ? [S.pass.from, S.pass.to] : null, k: S.ctrl, b: [S.b.st, S.b.h, r2(S.b.x), r2(S.b.y), r2(S.b.z), S.b.g, S.b.lt], p: S.p.map(p => [r2(p.x), r2(p.z), r2(p.f), r2(p.jy), r2(p.ch), p.chg ? 1 : 0, p.stun > 0 ? 1 : 0, Math.round(p.sta), p.fall > 0 ? 1 : 0, p.dk ? 1 : 0, p.cut > 0 ? 1 : 0, p.lock ? 1 : 0, p.scrSet ? 1 : 0]), st: S.ph === "over" ? S.stt : undefined };
 }
 function unpack(g) {
   return { mode: "game", sc: g.s, ps: g.ps, ph: g.ph, clk: g.c, clr: !!g.cl, win: g.w, wt: g.wt, mid: g.m[0], msg: String(g.m[1] || ""), gm: g.m[2], fx: g.f[0], fxt: String(g.f[1] || ""), adm: { noclk: !!(g.a && g.a[0]) },
-    full: !!(g.fl && g.fl[0]), q: g.fl ? g.fl[1] : 1, gclk: g.fl ? g.fl[2] : 0, bc8: g.fl ? g.fl[3] : 99, ctrl: Array.isArray(g.k) ? g.k : [0, 1], tm: g.p.map((_, i) => g.p.length > 2 ? (i < 5 ? 0 : 1) : i),
+    pass: Array.isArray(g.pp) ? { from: g.pp[0] | 0, to: g.pp[1] | 0 } : null, full: !!(g.fl && g.fl[0]), q: g.fl ? g.fl[1] : 1, gclk: g.fl ? g.fl[2] : 0, bc8: g.fl ? g.fl[3] : 99, ctrl: Array.isArray(g.k) ? g.k : [0, 1], tm: g.p.map((_, i) => g.p.length > 2 ? (i < 5 ? 0 : 1) : i),
     b: { st: g.b[0], h: g.b[1], x: g.b[2], y: g.b[3], z: g.b[4], g: g.b[5], lt: g.b[6] | 0 }, p: g.p.map(a => ({ x: a[0], z: a[1], f: a[2], jy: a[3], ch: a[4], chg: !!a[5], stun: a[6], sta: a[7], fall: a[8], dk: a[9], cut: a[10], lock: a[11], scrSet: a[12] })), stt: g.st && typeof g.st === "object" ? g.st : null };
 }
 function lerpAng(a, b, t) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * t; }
