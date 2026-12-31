@@ -218,10 +218,21 @@ button{font-family:inherit;cursor:pointer}
   </div>
 </div>
 
+<script>
+window.__errs = [];
+function __showErr(m) {
+  window.__errs.push(m);
+  var n = document.getElementById("netNote"); if (n) { n.style.color = "#ff8a8a"; n.textContent = "Lỗi: " + m + " — chụp màn hình gửi lại để sửa."; }
+}
+window.addEventListener("error", function (e) { __showErr((e.message || "không rõ") + (e.lineno ? " (dòng " + e.lineno + ")" : "")); });
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
 <script>
 "use strict";
+if (!window.THREE) { __showErr("không tải được thư viện đồ hoạ 3D (kiểm tra mạng rồi tải lại trang)"); throw new Error("no THREE"); }
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -586,7 +597,9 @@ function botInput(S, i, B, dt) {
 
 // ═════════════════ ĐỒ HOẠ 3D ═════════════════
 const cv = $("#cv");
-const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
+let R;
+try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" }); }
+catch (e) { try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: false }); } catch (e2) { __showErr("trình duyệt này không bật được đồ hoạ 3D (WebGL). Hãy mở link bằng Safari hoặc Chrome, không mở trong Zalo/Messenger"); throw e2; } }
 let GQ = store.get("ss27_q") || "auto";
 const MAXPR = Math.min(devicePixelRatio || 1, 2);
 let curPR = GQ === "low" ? 1 : GQ === "high" ? MAXPR : Math.min(MAXPR, 1.5);
