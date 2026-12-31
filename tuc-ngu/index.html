@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Đuổi Hình Bắt Tục Ngữ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Lora:ital,wght@1,600&display=swap">
+<style>
+:root{color-scheme:light;--paper:#f6ead0;--paper2:#ecd9b0;--ink:#2a1a0e;--mute:#7a5f43;--red:#b3261e;--red2:#8c1c16;--gold:#d99a1e;--green:#2e7d32;--line:rgba(42,26,14,.18)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--paper);color:var(--ink);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{font-family:"Baloo 2",-apple-system,system-ui,sans-serif;background:radial-gradient(circle at 20% 0,#fbf3e0,transparent 60%),repeating-linear-gradient(0deg,rgba(120,80,30,.03) 0 2px,transparent 2px 5px),var(--paper);overflow-x:hidden}
+button{font-family:inherit;cursor:pointer;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(14px,env(safe-area-inset-left,0px))}
+/* menu */
+.logo{text-align:center;margin:18px 0 4px}
+.logo .s{display:inline-block;background:var(--red);color:#fff6e0;font-weight:800;font-size:15px;padding:2px 12px;border-radius:6px;letter-spacing:.08em}
+.logo h1{margin:6px 0 0;font-size:clamp(34px,10vw,50px);line-height:.95;color:var(--red2);text-shadow:2px 2px 0 #f0c36a}
+.logo p{margin:6px 0 0;color:var(--mute);font-size:14.5px}
+.box{background:#fffaf0;border:2px solid var(--ink);border-radius:18px;padding:14px;box-shadow:4px 4px 0 var(--ink)}
+.in{width:100%;height:48px;border-radius:12px;border:2px solid var(--ink);background:#fff;font:700 18px "Baloo 2";padding:0 14px;text-align:center;color:var(--ink)}
+.big{display:block;width:100%;height:52px;border:2px solid var(--ink);border-radius:14px;margin-top:10px;font:800 19px "Baloo 2";box-shadow:3px 3px 0 var(--ink)}
+.big:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.big.r{background:var(--red);color:#fff6e0}.big.y{background:#f4b63f}.big.w{background:#fff}
+.big:disabled{opacity:.45}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:14px 0 0;font-weight:700}.sep:before,.sep:after{content:"";flex:1;height:2px;background:var(--line)}
+.note{font-size:13.5px;color:var(--mute);margin-top:10px;line-height:1.45}
+.code{font-size:56px;font-weight:800;letter-spacing:.18em;text-align:center;color:var(--red);line-height:1}
+.li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:var(--paper);margin-top:6px;font-weight:700}
+.li span{flex:1}.li small{color:var(--mute);font-weight:700}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--gold);color:#2a1a0e;border:2px solid var(--ink);flex:none}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-weight:700}
+.opt select{height:38px;border-radius:10px;border:2px solid var(--ink);font:700 15px "Baloo 2";background:#fff;padding:0 8px;color:var(--ink)}
+/* game */
+.top{display:flex;align-items:center;gap:8px}
+.pill{padding:2px 10px;border-radius:999px;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:14px;white-space:nowrap}
+.top .sp{flex:1}
+.tbtn{border:2px solid var(--ink);background:#fff;border-radius:10px;height:34px;padding:0 10px;font-weight:800;font-size:14px}
+.timer{height:10px;border:2px solid var(--ink);border-radius:6px;background:#fff;overflow:hidden}.timer i{display:block;height:100%;background:var(--red);width:100%;transition:width .25s linear}
+.pic{position:relative;background:#fffaf0;border:3px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);padding:18px 10px 14px;text-align:center}
+.pic .cat{position:absolute;left:10px;top:-13px;background:var(--red);color:#fff6e0;font-weight:800;font-size:13px;padding:0 10px;border-radius:6px;border:2px solid var(--ink)}
+.pic .num{position:absolute;right:10px;top:-13px;background:#fff;font-weight:800;font-size:13px;padding:0 10px;border-radius:6px;border:2px solid var(--ink)}
+.emo{font-size:clamp(34px,11vw,56px);line-height:1.25;letter-spacing:.06em;word-break:break-word;min-height:72px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px}
+.emo .g{display:inline-flex;gap:2px;animation:pop .35s both}
+.emo .g:nth-child(2){animation-delay:.08s}.emo .g:nth-child(3){animation-delay:.16s}.emo .g:nth-child(4){animation-delay:.24s}
+.emo .d{font-size:.55em;color:var(--mute)}
+@keyframes pop{from{opacity:0;transform:scale(.4)}}
+.hints{display:flex;flex-direction:column;gap:6px;margin-top:10px;text-align:left}
+.hint{font-size:14.5px;background:var(--paper);border-radius:10px;padding:5px 10px;border-left:5px solid var(--gold)}
+.hint.lock{color:var(--mute);border-left-color:var(--line)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:44px}
+.slot{min-width:46px;height:40px;border-bottom:3px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:18px;padding:0 6px;border-radius:4px}
+.slot.f{background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.slot.fix{background:#fde7b5}
+.ans.bad .slots{animation:shake .4s}
+.ans.good .slot.f{background:#c8f0c4}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.tile{height:44px;padding:0 13px;border:2px solid var(--ink);border-radius:11px;background:#f4b63f;font-weight:800;font-size:18px;box-shadow:3px 3px 0 var(--ink)}
+.tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.tile.used{visibility:hidden}
+.ctl{display:flex;gap:8px;justify-content:center}
+.ctl button{height:40px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:800;padding:0 14px}
+.status{text-align:center;font-weight:800;min-height:26px;font-size:17px}
+.status.ok{color:var(--green)}
+.board{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 3px;border-radius:999px;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:13.5px}
+.chip .av{width:24px;height:24px;font-size:11px}
+.chip.ok{background:#c8f0c4}.chip.off{opacity:.45}
+.reveal{background:var(--red);color:#fff6e0;border:3px solid var(--ink);border-radius:18px;padding:14px;text-align:center;box-shadow:4px 4px 0 var(--ink);animation:pop .3s both}
+.reveal q{display:block;font:italic 600 clamp(20px,5.6vw,26px)/1.3 Lora,Georgia,serif;quotes:"“" "”"}
+.reveal p{margin:8px 0 0;font-size:15px;opacity:.95}
+.rank{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.rank .li b{font-size:18px;color:var(--red)}
+.medal{font-size:22px;width:30px;text-align:center}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.7);background:var(--ink);color:#fff6e0;padding:6px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:all .2s;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+</style>
+</head>
+<body>
+<div class="wrap" id="menu">
+  <div class="logo"><span class="s">ĐUỔI HÌNH BẮT CHỮ</span><h1>Tục Ngữ<br>Ca Dao</h1><p>Nhìn hình, đọc gợi ý, xếp chữ thành câu</p></div>
+  <div class="box">
+    <input class="in" id="inName" maxlength="12" placeholder="Tên của bạn">
+    <button class="big r" id="bHost" disabled>Tạo phòng chơi online</button>
+    <div class="row" style="margin-top:10px"><input class="in" id="inCode" maxlength="4" placeholder="MÃ PHÒNG" autocapitalize="characters" style="flex:2"><button class="big y" id="bJoin" style="margin:0;height:48px" disabled>Vào</button></div>
+    <div class="note" id="netNote">Đang tải chế độ online…</div>
+    <div class="sep">HOẶC</div>
+    <button class="big w" id="bSolo">Chơi một mình</button>
+  </div>
+</div>
+
+<div class="wrap" id="lobby" hidden>
+  <div class="logo"><span class="s" id="lobT">MÃ PHÒNG</span></div>
+  <div class="code" id="lobCode">----</div>
+  <div class="box">
+    <div id="lobList"></div>
+    <div id="hostOpts">
+      <div class="opt"><span>Số câu</span><select id="optN"><option value="10">10 câu</option><option value="20" selected>20 câu</option><option value="32">Cả 32 câu</option></select></div>
+      <div class="opt"><span>Thời gian mỗi câu</span><select id="optT"><option value="40">40 giây</option><option value="60" selected>60 giây</option><option value="90">90 giây</option></select></div>
+      <button class="big r" id="bStart">Bắt đầu</button>
+    </div>
+    <div class="note" id="lobNote"></div>
+    <button class="big w" id="bLobX">Rời phòng</button>
+  </div>
+</div>
+
+<div class="wrap" id="game" hidden>
+  <div class="top"><span class="pill" id="pCode" hidden></span><span class="pill" id="pScore">0 điểm</span><span class="sp"></span><button class="tbtn" id="bQuit">Thoát</button></div>
+  <div class="timer"><i id="tBar"></i></div>
+  <div class="pic"><span class="cat" id="qCat">Tục ngữ</span><span class="num" id="qNum">1/20</span>
+    <div class="emo" id="qPic"></div>
+    <div class="hints" id="qHints"></div>
+  </div>
+  <div id="answerArea" class="ans">
+    <div class="slots" id="slots"></div>
+    <div class="status" id="status"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="ctl" style="margin-top:8px"><button id="bBack">⌫ Xoá chữ</button><button id="bClear">Xoá hết</button></div>
+  </div>
+  <div class="reveal" id="reveal" hidden></div>
+  <div class="board" id="board"></div>
+</div>
+
+<div class="wrap" id="end" hidden>
+  <div class="logo"><span class="s">KẾT QUẢ</span><h1 id="endT">Hết giờ!</h1></div>
+  <div class="box"><div class="rank" id="rank"></div>
+    <button class="big r" id="bAgain">Chơi ván mới</button><button class="big w" id="bHome">Về màn hình chính</button>
+    <div class="note" id="endNote"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
+<script>
+"use strict";
+// ══════════ NGÂN HÀNG CÂU HỎI: hình (nhóm emoji cách nhau bởi |), câu, ý nghĩa ══════════
+const BANK = [
+  ["Tục ngữ", "🍎|🧠|👨‍🌾🌳", "Ăn quả nhớ kẻ trồng cây", "Biết ơn người đã làm ra thành quả cho mình hưởng."],
+  ["Tục ngữ", "🥤|💭|🏞️💧", "Uống nước nhớ nguồn", "Luôn nhớ ơn cội nguồn, ông bà tổ tiên và người đi trước."],
+  ["Tục ngữ", "⚒️🔩|📅📅📅|🪡", "Có công mài sắt, có ngày nên kim", "Kiên trì, bền bỉ thì việc khó mấy cũng làm được."],
+  ["Tục ngữ", "💧💧💧|➡️|🪨", "Nước chảy đá mòn", "Sự bền bỉ, kiên nhẫn lâu ngày sẽ đem lại kết quả."],
+  ["Tục ngữ", "🖋️⚫|·|💡✨", "Gần mực thì đen, gần đèn thì rạng", "Môi trường sống và bạn bè ảnh hưởng lớn đến tính cách con người."],
+  ["Tục ngữ", "🪵👍|>|🎨🖌️", "Tốt gỗ hơn tốt nước sơn", "Phẩm chất bên trong quý hơn vẻ đẹp bề ngoài."],
+  ["Tục ngữ", "🐴🤕|🐎🐎🐎|🚫🌾", "Một con ngựa đau, cả tàu bỏ cỏ", "Tinh thần đồng cảm, đoàn kết khi một người trong tập thể gặp nạn."],
+  ["Tục ngữ", "😋🥣|🦶💥|🍚", "Ăn cháo đá bát", "Chê trách thói vô ơn, phụ bạc người đã giúp mình."],
+  ["Tục ngữ", "🚶☀️🛣️|➡️|🧺🧠", "Đi một ngày đàng, học một sàng khôn", "Đi nhiều nơi giúp con người mở mang hiểu biết."],
+  ["Thành ngữ", "🐭|⬇️|🏺🍚", "Chuột sa chĩnh gạo", "Gặp may, rơi vào chỗ sung túc, đầy đủ."],
+  ["Thành ngữ", "💧|⬇️|🦆", "Nước đổ đầu vịt", "Khuyên bảo, dạy dỗ mãi mà người nghe vẫn không tiếp thu."],
+  ["Thành ngữ", "🦈|😮|🐟", "Cá lớn nuốt cá bé", "Kẻ mạnh chèn ép, lấn át kẻ yếu."],
+  ["Tục ngữ", "🐄❌|➡️|🔨🛖", "Mất bò mới lo làm chuồng", "Đợi chuyện xấu xảy ra rồi mới lo phòng bị thì đã muộn."],
+  ["Tục ngữ", "🐃🐢|🥤|🟤💧", "Trâu chậm uống nước đục", "Chậm chân hơn người khác thì phải chịu phần kém."],
+  ["Thành ngữ", "🐸|🪑|🕳️⬇️", "Ếch ngồi đáy giếng", "Người hiểu biết hạn hẹp nhưng lại tưởng mình giỏi."],
+  ["Tục ngữ", "👦|>|👨|🏠🍀", "Con hơn cha là nhà có phúc", "Con cháu giỏi giang hơn cha mẹ là niềm vui của cả gia đình."],
+  ["Tục ngữ", "🍃|🤗|🍂", "Lá lành đùm lá rách", "Người có điều kiện hơn giúp đỡ, đùm bọc người khó khăn."],
+  ["Ca dao", "🌳❌⛰️|·|🌳🌳🌳|➡️|🏔️", "Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao", "Đoàn kết sẽ tạo nên sức mạnh lớn."],
+  ["Tục ngữ", "🧑‍🏫❓|🙅|🏆", "Không thầy đố mày làm nên", "Đề cao vai trò của người thầy trong sự thành công của học trò."],
+  ["Tục ngữ", "1️⃣🙇|·|2️⃣📚", "Tiên học lễ, hậu học văn", "Trước hết học lễ nghĩa, đạo đức, sau mới học kiến thức."],
+  ["Thành ngữ", "🧍⛰️|👀|⛰️", "Đứng núi này trông núi nọ", "Không bằng lòng với cái mình đang có, luôn mong cái khác."],
+  ["Tục ngữ", "🍚👀🍲|·|🪑👀🧭", "Ăn trông nồi, ngồi trông hướng", "Cư xử phải ý tứ, đúng mực, biết người biết mình."],
+  ["Tục ngữ", "❤️👥|=|❤️🧍", "Thương người như thể thương thân", "Yêu thương, giúp đỡ người khác như yêu thương chính mình."],
+  ["Thành ngữ", "🌱💨|➡️|🌪️", "Gieo gió gặt bão", "Làm điều xấu thì sẽ nhận lấy hậu quả còn nặng nề hơn."],
+  ["Tục ngữ", "🌧️🌧️|⏳|🌱", "Mưa dầm thấm lâu", "Làm từ từ, đều đặn thì hiệu quả thấm sâu, bền lâu."],
+  ["Thành ngữ", "🧵✋|🌳🌳🌳|😱", "Rút dây động rừng", "Động đến một việc nhỏ có thể làm ảnh hưởng nhiều thứ liên quan."],
+  ["Thành ngữ", "🐱🕶️|🤲|🐟🍳", "Mèo mù vớ cá rán", "Gặp may bất ngờ, được cái tốt mà không phải nhờ tài năng."],
+  ["Thành ngữ", "🎸|👂|🐃", "Đàn gảy tai trâu", "Nói điều hay với người không hiểu, uổng công vô ích."],
+  ["Tục ngữ", "🎋👴|➡️|🌱", "Tre già măng mọc", "Lớp trước già đi thì lớp sau lớn lên tiếp nối."],
+  ["Tục ngữ", "🛢️🈳|📢", "Thùng rỗng kêu to", "Người ít hiểu biết thường hay khoe khoang, nói nhiều."],
+  ["Tục ngữ", "🐜🐜|⏳|🏠🍚", "Kiến tha lâu cũng đầy tổ", "Chăm chỉ tích góp từng chút một thì lâu ngày sẽ thành nhiều."],
+  ["Ca dao", "👨|=|🏔️|·|👩|=|🏞️💧", "Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra", "Công ơn cha mẹ vô cùng to lớn, con cái phải ghi nhớ."],
+];
+const strip = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+const wordsOf = s => s.toLowerCase().replace(/[.,!?;]/g, "").split(/\s+/).filter(Boolean);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ══════════ TIỆN ÍCH ══════════
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const screen = id => { for (const s of ["#menu", "#lobby", "#game", "#end"]) $(s).hidden = s !== id; window.scrollTo(0, 0); };
+let toastT = 0; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1500); }
+let AC = null; function sfx(f, d = 0.09, type = "sine") { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.09, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) {} }
+const initials = n => esc(strip(n).replace(/[^A-Za-z0-9 ]/g, "").trim().split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase() || "?");
+const myName = () => { const n = ($("#inName").value || "").trim().slice(0, 12) || "Người chơi"; store.set("cd_name", n); return n; };
+$("#inName").value = store.get("cd_name") || "";
+
+// ══════════ CHỦ PHÒNG: chạy luật ══════════
+// Gợi ý 1 (luôn có): số chữ. Gợi ý 2 (sau 1/3 thời gian): ý nghĩa. Gợi ý 3 (sau 2/3): lộ chữ đầu tiên.
+let H = null, isHost = false, myId = "", V = null;
+function hostNewGame(nQ, secs) {
+  H.order = shuffle(BANK.map((_, i) => i)).slice(0, nQ); H.qi = -1; H.secs = secs;
+  for (const p of H.players) { p.score = 0; p.ok = false; }
+  nextQ();
+}
+function nextQ() {
+  H.qi++;
+  if (H.qi >= H.order.length) { H.ph = "end"; H.left = 0; return push(); }
+  const q = BANK[H.order[H.qi]], words = wordsOf(q[2]);
+  const pool = new Set(words), decoys = shuffle(BANK.flatMap(b => wordsOf(b[2])).filter(w => !pool.has(w))).filter((w, i, a) => a.indexOf(w) === i).slice(0, words.length > 8 ? 4 : 3);
+  H.cur = { q, words, tiles: shuffle(words.concat(decoys)) };
+  H.ph = "q"; H.t0 = Date.now(); H.solved = 0;
+  for (const p of H.players) { p.ok = false; p.gain = 0; }
+  push();
+}
+function hostAnswer(pid, ans) {
+  if (!H || H.ph !== "q") return;
+  const p = H.players.find(x => x.id === pid); if (!p || p.ok) return;
+  if (!Array.isArray(ans) || ans.join(" ") !== H.cur.words.join(" ")) { sendTo(p, { t: "wrong" }); return; }
+  const el = (Date.now() - H.t0) / 1000, frac = Math.max(0, 1 - el / H.secs);
+  p.gain = 50 + Math.round(frac * 100) + (H.solved === 0 ? 20 : 0); p.score += p.gain; p.ok = true; H.solved++;
+  push();
+  if (H.players.filter(x => x.on).every(x => x.ok)) endQ();
+}
+function endQ() { if (H.ph !== "q") return; H.ph = "rev"; H.t0 = Date.now(); push(); }
+setInterval(() => {
+  if (!isHost || !H) return;
+  const el = (Date.now() - H.t0) / 1000;
+  if (H.ph === "q") { const lv = el >= H.secs * 2 / 3 ? 2 : el >= H.secs / 3 ? 1 : 0; if (lv !== H.hl) { H.hl = lv; push(); } if (el >= H.secs) endQ(); }
+  else if (H.ph === "rev" && el >= 6) nextQ();
+}, 200);
+function viewFor(pid) {
+  const q = H.cur && H.cur.q, el = (Date.now() - (H.t0 || 0)) / 1000, hl = H.ph === "q" ? (el >= H.secs * 2 / 3 ? 2 : el >= H.secs / 3 ? 1 : 0) : 2;
+  const me = H.players.find(p => p.id === pid);
+  return {
+    ph: H.ph, me: pid, qi: H.qi, n: H.order ? H.order.length : 0, secs: H.secs || 60,
+    left: H.ph === "q" ? Math.max(0, H.secs - el) * 1000 : H.ph === "rev" ? Math.max(0, 6 - el) * 1000 : 0,
+    cat: q && q[0], pic: q && q[1], len: H.cur ? H.cur.words.length : 0, tiles: H.cur && H.cur.tiles,
+    meaning: q && hl >= 1 ? q[3] : null, first: H.cur && hl >= 2 ? H.cur.words[0] : null,
+    answer: H.ph === "rev" || H.ph === "end" ? q && q[2] : null, meaningR: H.ph === "rev" ? q[3] : null,
+    ok: !!(me && me.ok), gain: me ? me.gain : 0,
+    players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, ok: p.ok, on: p.on, gain: p.gain })),
+  };
+}
+function sendTo(p, m) { if (p.id === myId) return onMsg(m); if (p.conn && p.conn.open) try { p.conn.send(m); } catch (e) {} }
+function push() { if (!H) return; for (const p of H.players) sendTo(p, { t: "v", v: viewFor(p.id) }); if (H.ph === "lobby") renderLobby(); }
+setInterval(() => { if (isHost && H && H.ph !== "lobby") push(); }, 2000);
+
+// ══════════ HIỂN THỊ (mọi người) ══════════
+let pick = [], lastQi = -2, deadline = 0, lastPh = "";
+function onMsg(m) {
+  if (m.t === "wrong") { const a = $("#answerArea"); a.classList.remove("bad"); void a.offsetWidth; a.classList.add("bad"); $("#status").textContent = "Chưa đúng, xếp lại nhé!"; $("#status").className = "status"; sfx(160, 0.25, "square"); return; }
+  if (m.t === "v") { V = m.v; myId = V.me; render(); }
+  if (m.t === "lobby") { lobbyList = m.list; renderLobbyList(); }
+}
+function render() {
+  if (V.ph === "lobby") return;
+  if (V.ph === "end") return renderEnd();
+  if ($("#game").hidden) screen("#game");
+  deadline = Date.now() + V.left;
+  if (V.qi !== lastQi) { lastQi = V.qi; pick = []; $("#answerArea").className = "ans"; $("#status").textContent = ""; }
+  $("#qCat").textContent = V.cat; $("#qNum").textContent = (V.qi + 1) + "/" + V.n;
+  const picHtml = V.pic.split("|").map(g => `<span class="g${/^[·=>➡️]+$/.test(g) ? " d" : ""}">${esc(g)}</span>`).join("");
+  if ($("#qPic").dataset.k !== V.pic) { $("#qPic").innerHTML = picHtml; $("#qPic").dataset.k = V.pic; }
+  $("#qHints").innerHTML =
+    `<div class="hint">🔤 Câu có <b>${V.len}</b> chữ</div>` +
+    (V.meaning ? `<div class="hint">💡 Ý nghĩa: ${esc(V.meaning)}</div>` : `<div class="hint lock">🔒 Gợi ý ý nghĩa sẽ mở ở giây thứ ${Math.round(V.secs / 3)}</div>`) +
+    (V.first ? `<div class="hint">🅰️ Chữ đầu tiên: <b>${esc(V.first)}</b></div>` : `<div class="hint lock">🔒 Gợi ý chữ đầu sẽ mở ở giây thứ ${Math.round(V.secs * 2 / 3)}</div>`);
+  const me = V.players.find(p => p.id === V.me);
+  $("#pScore").textContent = (me ? me.score : 0) + " điểm";
+  const rev = V.ph === "rev";
+  $("#reveal").hidden = !rev;
+  if (rev && lastPh !== "rev") { $("#reveal").innerHTML = `<q>${esc(V.answer)}</q><p>${esc(V.meaningR)}</p>`; sfx(V.ok ? 880 : 300, 0.3); }
+  lastPh = V.ph;
+  $("#answerArea").hidden = rev;
+  if (V.ok && !rev) { $("#answerArea").classList.add("good"); $("#status").textContent = "Chính xác! +" + V.gain + " điểm · chờ người khác…"; $("#status").className = "status ok"; }
+  renderAnswer();
+  $("#board").innerHTML = V.players.slice().sort((a, b) => b.score - a.score).map(p => `<span class="chip${p.ok ? " ok" : ""}${p.on ? "" : " off"}"><span class="av">${initials(p.name)}</span>${esc(p.name)}${p.id === V.me ? " (bạn)" : ""} · ${p.score}${p.ok && rev ? " (+" + p.gain + ")" : p.ok ? " ✓" : ""}</span>`).join("");
+}
+function renderAnswer() {
+  if (!V || !V.tiles) return;
+  // khi có gợi ý chữ đầu, ô đầu cố định
+  const fixed = V.first && !V.ok ? 1 : 0;
+  if (fixed && pick[0] == null) { const k = V.tiles.findIndex((t, i) => t === V.first && !pick.includes(i)); if (k >= 0) pick = [k].concat(pick.filter(i => i !== k)); }
+  let s = "";
+  for (let i = 0; i < V.len; i++) { const k = pick[i]; s += k != null ? `<button class="slot f${i < fixed ? " fix" : ""}" data-s="${i}">${esc(V.tiles[k])}</button>` : `<span class="slot"></span>`; }
+  $("#slots").innerHTML = s;
+  $("#tiles").innerHTML = V.ok ? "" : V.tiles.map((t, i) => `<button class="tile${pick.includes(i) ? " used" : ""}" data-t="${i}">${esc(t)}</button>`).join("");
+}
+$("#tiles").addEventListener("click", e => {
+  const b = e.target.closest("[data-t]"); if (!b || !V || V.ok || V.ph !== "q") return;
+  const k = +b.dataset.t; if (pick.includes(k) || pick.length >= V.len) return;
+  pick.push(k); sfx(520 + pick.length * 30, 0.05); $("#status").textContent = ""; renderAnswer();
+  if (pick.length === V.len) submit();
+});
+$("#slots").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b || !V || V.ok) return; const i = +b.dataset.s; if (V.first && i === 0) return; pick.splice(i, 1); renderAnswer(); });
+$("#bBack").onclick = () => { if (V && !V.ok && pick.length > (V.first ? 1 : 0)) { pick.pop(); renderAnswer(); } };
+$("#bClear").onclick = () => { if (V && !V.ok) { pick = V.first ? pick.slice(0, 1) : []; renderAnswer(); } };
+function submit() { const ans = pick.map(k => V.tiles[k]); if (isHost) hostAnswer(myId, ans); else if (conn && conn.open) conn.send({ t: "ans", ans }); }
+setInterval(() => { if (!V || V.ph === "end" || V.ph === "lobby") return; const l = Math.max(0, deadline - Date.now()), tot = V.ph === "rev" ? 6000 : V.secs * 1000; $("#tBar").style.width = (l / tot * 100) + "%"; }, 250);
+function renderEnd() {
+  screen("#end");
+  const arr = V.players.slice().sort((a, b) => b.score - a.score), M = ["🥇", "🥈", "🥉"];
+  $("#endT").textContent = arr.length > 1 ? (arr[0].name + " thắng!") : "Hoàn thành!";
+  $("#rank").innerHTML = arr.map((p, i) => `<div class="li"><span class="medal">${M[i] || i + 1}</span><span>${esc(p.name)}${p.id === V.me ? " (bạn)" : ""}</span><b>${p.score}</b></div>`).join("");
+  $("#bAgain").hidden = !isHost; $("#endNote").textContent = isHost ? "" : "Chờ chủ phòng bắt đầu ván mới…";
+  sfx(660, 0.4);
+}
+$("#bAgain").onclick = () => { if (isHost) { lastQi = -2; hostNewGame(+$("#optN").value, +$("#optT").value); } };
+
+// ══════════ PHÒNG CHƠI ONLINE (PeerJS) ══════════
+const PREFIX = "tucngu27-", ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun2.l.google.com:19302" }] };
+let peer = null, conn = null, roomCode = "", lobbyList = [], rejoinTry = 0, leaving = false;
+if (typeof Peer !== "undefined") { $("#bHost").disabled = false; $("#bJoin").disabled = false; $("#netNote").textContent = "Một người tạo phòng rồi gửi mã 4 chữ cho bạn bè. Phòng từ 2 đến 8 người."; }
+else $("#netNote").textContent = "Không tải được thư viện online. Kiểm tra mạng rồi tải lại trang. Vẫn chơi một mình được.";
+function renderLobby() { lobbyList = H.players.map(p => ({ name: p.name, on: p.on })); renderLobbyList(); for (const p of H.players) if (p.conn && p.conn.open) try { p.conn.send({ t: "lobby", list: lobbyList }); } catch (e) {} }
+function renderLobbyList() {
+  $("#lobList").innerHTML = lobbyList.map((p, i) => `<div class="li"><span class="av">${initials(p.name)}</span><span>${esc(p.name)}</span><small>${i === 0 ? "chủ phòng" : p.on ? "sẵn sàng" : "mất kết nối"}</small></div>`).join("");
+  if (isHost) { const n = H.players.length, solo = !peer; $("#bStart").disabled = !solo && n < 2; $("#bStart").textContent = solo ? "Bắt đầu" : n < 2 ? "Chờ thêm người (ít nhất 2)" : "Bắt đầu với " + n + " người"; }
+}
+function leave() {
+  leaving = true; try { conn && conn.close(); } catch (e) {} try { peer && peer.destroy(); } catch (e) {}
+  peer = null; conn = null; H = null; V = null; isHost = false; lastQi = -2; lastPh = ""; $("#pCode").hidden = true; screen("#menu"); setTimeout(() => leaving = false, 300);
+}
+$("#bLobX").onclick = leave; $("#bHome").onclick = leave;
+$("#bQuit").onclick = () => { if ($("#bQuit").dataset.sure) leave(); else { $("#bQuit").dataset.sure = 1; $("#bQuit").textContent = "Chắc chưa?"; setTimeout(() => { delete $("#bQuit").dataset.sure; $("#bQuit").textContent = "Thoát"; }, 2500); } };
+$("#bSolo").onclick = () => {
+  isHost = true; myId = "h"; H = { ph: "lobby", players: [{ id: "h", name: myName(), on: true, score: 0 }] };
+  $("#lobT").textContent = "CHƠI MỘT MÌNH"; $("#lobCode").textContent = "🎯"; $("#hostOpts").hidden = false; $("#lobNote").textContent = "Chọn số câu và thời gian rồi bấm Bắt đầu.";
+  screen("#lobby"); renderLobby();
+};
+$("#bStart").onclick = () => { if (!H) return; lastQi = -2; hostNewGame(+$("#optN").value, +$("#optT").value); };
+$("#bHost").onclick = () => {
+  isHost = true; myId = "h"; const L = "ABCDEFGHJKMNPQRSTUVWXYZ"; roomCode = Array.from({ length: 4 }, () => L[(Math.random() * L.length) | 0]).join("");
+  H = { ph: "lobby", players: [{ id: "h", name: myName(), on: true, score: 0 }] };
+  $("#lobT").textContent = "MÃ PHÒNG"; $("#lobCode").textContent = roomCode; $("#hostOpts").hidden = false; $("#lobNote").textContent = "Đang mở phòng…";
+  $("#pCode").textContent = "Mã " + roomCode; $("#pCode").hidden = false;
+  screen("#lobby");
+  peer = new Peer(PREFIX + roomCode.toLowerCase(), { debug: 0, config: ICE });
+  renderLobby();
+  peer.on("open", () => $("#lobNote").textContent = "Gửi mã " + roomCode + " cho bạn bè. Họ mở cùng đường link này, nhập mã rồi bấm Vào.");
+  peer.on("error", e => { if (e.type === "unavailable-id") { try { peer.destroy(); } catch (er) {} $("#bHost").onclick(); } else $("#lobNote").textContent = "Lỗi kết nối (" + e.type + "). Thử tải lại trang."; });
+  peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
+  peer.on("connection", c => {
+    c.on("data", d => {
+      if (!d || typeof d !== "object" || !H) return;
+      if (d.t === "hi") {
+        const name = String(d.name || "Khách").slice(0, 12), key = String(d.key || "").slice(0, 20);
+        // vào lại phòng (mất mạng, tải lại trang) thì giữ nguyên điểm
+        let p = H.players.find(x => x.key && x.key === key);
+        if (p) { p.conn = c; p.on = true; p.name = name; toast(name + " đã vào lại"); }
+        else {
+          if (H.players.length >= 8) { c.send({ t: "full" }); return; }
+          p = { id: "p" + Math.random().toString(36).slice(2, 8), key, name, conn: c, on: true, score: 0, ok: false, gain: 0 };
+          H.players.push(p); if (H.ph !== "lobby") toast(name + " vào phòng");
+        }
+        c.send({ t: "v", v: viewFor(p.id) }); push();
+      }
+      if (d.t === "ans") { const p = H.players.find(x => x.conn === c); if (p) hostAnswer(p.id, d.ans); }
+    });
+    c.on("close", () => {
+      if (!H) return; const p = H.players.find(x => x.conn === c); if (!p) return;
+      p.conn = null; p.on = false;
+      if (H.ph === "lobby") H.players.splice(H.players.indexOf(p), 1);
+      else if (H.ph === "q" && H.players.filter(x => x.on).every(x => x.ok)) endQ();
+      push();
+    });
+  });
+};
+// mã riêng của từng tab: tải lại trang vẫn giữ (sessionStorage), hai tab khác nhau là hai người
+let KEY = ""; function myKey() { try { KEY = KEY || sessionStorage.getItem("cd_key") || ""; } catch (e) {} if (!KEY) { KEY = Math.random().toString(36).slice(2, 12); try { sessionStorage.setItem("cd_key", KEY); } catch (e) {} } return KEY; }
+function joinRoom(code, quiet) {
+  isHost = false; roomCode = code; if (!quiet) $("#netNote").textContent = "Đang vào phòng " + code + "…";
+  try { peer && peer.destroy(); } catch (e) {}
+  peer = new Peer({ debug: 0, config: ICE });
+  const fail = m => { if (quiet && rejoinTry < 5) return retry(); $("#netNote").textContent = m; screen("#menu"); try { peer.destroy(); } catch (e) {} peer = null; };
+  const tmo = setTimeout(() => fail("Không kết nối được phòng " + code + ". Kiểm tra mã hoặc thử đổi mạng."), 15000);
+  peer.on("error", e => { clearTimeout(tmo); fail(e.type === "peer-unavailable" ? "Không tìm thấy phòng " + code + "." : "Lỗi kết nối (" + e.type + ")."); });
+  peer.on("open", () => {
+    conn = peer.connect(PREFIX + code.toLowerCase(), { serialization: "json", reliable: true });
+    conn.on("open", () => {
+      clearTimeout(tmo); rejoinTry = 0; conn.send({ t: "hi", name: myName(), key: myKey() });
+      $("#pCode").textContent = "Mã " + code; $("#pCode").hidden = false;
+      if (!V) { $("#lobT").textContent = "ĐÃ VÀO PHÒNG"; $("#lobCode").textContent = code; $("#hostOpts").hidden = true; $("#lobNote").textContent = "Chờ chủ phòng bắt đầu…"; screen("#lobby"); }
+      else toast("Đã kết nối lại");
+    });
+    conn.on("data", d => { if (!d || typeof d !== "object") return; if (d.t === "full") { fail("Phòng " + code + " đã đủ 8 người."); return; } onMsg(d); });
+    conn.on("close", () => { if (!leaving && peer) retry(); });
+  });
+}
+// tự kết nối lại khi rớt mạng hoặc khoá màn hình
+function retry() { if (leaving) return; rejoinTry++; if (rejoinTry > 5) { toast("Mất kết nối với chủ phòng"); leave(); return; } toast("Đang kết nối lại… (" + rejoinTry + ")"); setTimeout(() => joinRoom(roomCode, true), 1500); }
+$("#bJoin").onclick = () => { const code = $("#inCode").value.trim().toUpperCase(); if (code.length !== 4) { $("#netNote").textContent = "Mã phòng gồm 4 chữ cái."; return; } rejoinTry = 0; leaving = false; joinRoom(code, false); };
+$("#inCode").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !isHost && roomCode && conn && !conn.open && !leaving) retry(); });
+</script>
+</body>
+</html>
