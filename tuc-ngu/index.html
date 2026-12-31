@@ -74,7 +74,15 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .ctl button{height:40px;border:2px solid var(--ink);background:#fff;border-radius:10px;font-weight:800;padding:0 14px}
 .status{text-align:center;font-weight:800;min-height:26px;font-size:17px}
 .status.ok{color:var(--green)}
-.board{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.board{display:flex;flex-direction:column;gap:5px}
+.pr{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;border:2px solid var(--ink);border-radius:12px;background:#fff;font-weight:800;transition:background .2s}
+.pr.me{box-shadow:3px 3px 0 var(--red)}.pr.ok{background:#d6f5d2}.pr.off{opacity:.45}
+.pr .rk{width:20px;text-align:center;color:var(--mute)}.pr .av{width:26px;height:26px;font-size:11px}
+.pr .nm{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .bar{display:block;height:5px;border-radius:3px;background:var(--paper2);margin-top:2px;overflow:hidden}.pr .bar i{display:block;height:100%;background:var(--gold);transition:width .2s}
+.pr.ok .bar i{background:var(--green)}
+.pr .rt{font-size:13px;color:var(--mute)}.pr b{min-width:44px;text-align:right;color:var(--red);font-size:17px}
+.fire{font-size:12px;color:#d84315}.up{font-size:11px;color:var(--green)}.dn{font-size:11px;color:var(--red)}
 .chip{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 3px;border-radius:999px;border:2px solid var(--ink);background:#fff;font-weight:800;font-size:13.5px}
 .chip .av{width:24px;height:24px;font-size:11px}
 .chip.ok{background:#c8f0c4}.chip.off{opacity:.45}
@@ -84,7 +92,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .rank{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .rank .li b{font-size:18px;color:var(--red)}
 .medal{font-size:22px;width:30px;text-align:center}
-#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.7);background:var(--ink);color:#fff6e0;padding:6px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:all .2s;white-space:nowrap}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 30px);z-index:5;transform:translate(-50%,-50%) scale(.7);background:var(--ink);color:#fff6e0;padding:6px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:all .2s;white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 </style>
 </head>
@@ -111,6 +119,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
       <div class="opt"><span>Thời gian mỗi câu</span><select id="optT"><option value="40">40 giây</option><option value="60" selected>60 giây</option><option value="90">90 giây</option></select></div>
       <button class="big r" id="bStart">Bắt đầu</button>
     </div>
+    <div class="note">🏁 Cách tính điểm: đúng được 50 điểm cộng thêm tối đa 100 điểm theo tốc độ. Giải nhất, nhì, ba thưởng thêm 50/30/15. Đúng liên tiếp thì mỗi câu được thêm 10 (tối đa +40). Gửi sai bị trừ 10. Thanh vàng cho biết đối thủ đã gõ được bao nhiêu.</div>
     <div class="note" id="lobNote"></div>
     <button class="big w" id="bLobX">Rời phòng</button>
   </div>
@@ -202,7 +211,7 @@ $("#inName").value = store.get("cd_name") || "";
 let H = null, isHost = false, myId = "", V = null;
 function hostNewGame(nQ, secs) {
   H.order = shuffle(BANK.map((_, i) => i)).slice(0, nQ); H.qi = -1; H.secs = secs;
-  for (const p of H.players) { p.score = 0; p.ok = false; }
+  H.evt = null; for (const p of H.players) { p.score = 0; p.ok = false; p.streak = 0; }
   nextQ();
 }
 function nextQ() {
@@ -211,19 +220,25 @@ function nextQ() {
   const q = BANK[H.order[H.qi]], words = wordsOf(q[2]);
   H.cur = { q, words, key: letters(q[2]) };
   H.ph = "q"; H.t0 = Date.now(); H.solved = 0;
-  for (const p of H.players) { p.ok = false; p.gain = 0; }
+  for (const p of H.players) { p.prevRank = H.qi === 0 ? 0 : rankOf(p); p.ok = false; p.gain = 0; p.prog = 0; p.place = 0; p.wrong = 0; }
   push();
 }
+function rankOf(p) { return H.players.filter(x => x.score > p.score).length + 1; }
+function hostTyping(pid, n) { const p = H && H.players.find(x => x.id === pid); if (!p || p.ok || H.ph !== "q") return; const v = Math.max(0, Math.min(0.99, +n || 0)); if (Math.abs(v - (p.prog || 0)) >= 0.05) { p.prog = v; pushSoon(); } }
+let pushT = 0; function pushSoon() { if (!pushT) pushT = setTimeout(() => { pushT = 0; push(); }, 150); }
 function hostAnswer(pid, ans) {
   if (!H || H.ph !== "q") return;
   const p = H.players.find(x => x.id === pid); if (!p || p.ok) return;
-  if (typeof ans !== "string" || letters(ans.slice(0, 200)) !== H.cur.key) { sendTo(p, { t: "wrong" }); return; }
+  if (typeof ans !== "string" || letters(ans.slice(0, 200)) !== H.cur.key) { p.score = Math.max(0, p.score - 10); p.wrong = (p.wrong || 0) + 1; sendTo(p, { t: "wrong" }); push(); return; }
   const el = (Date.now() - H.t0) / 1000, frac = Math.max(0, 1 - el / H.secs);
-  p.gain = 50 + Math.round(frac * 100) + (H.solved === 0 ? 20 : 0); p.score += p.gain; p.ok = true; H.solved++;
+  p.streak = (p.streak || 0) + 1; p.place = ++H.solved;
+  const bOrder = [50, 30, 15][p.place - 1] || 0, bStreak = Math.min(40, (p.streak - 1) * 10);
+  p.gain = 50 + Math.round(frac * 100) + bOrder + bStreak; p.score += p.gain; p.ok = true; p.prog = 1;
+  H.evt = { n: (H.evt ? H.evt.n : 0) + 1, id: p.id, txt: (p.place === 1 ? "⚡ " + p.name + " giải NHẤT" : p.name + " giải đúng (hạng " + p.place + ")") + (p.streak >= 2 ? " · 🔥" + p.streak + " câu liên tiếp" : "") + " · +" + p.gain };
   push();
   if (H.players.filter(x => x.on).every(x => x.ok)) endQ();
 }
-function endQ() { if (H.ph !== "q") return; H.ph = "rev"; H.t0 = Date.now(); push(); }
+function endQ() { if (H.ph !== "q") return; for (const p of H.players) if (!p.ok) p.streak = 0; H.ph = "rev"; H.t0 = Date.now(); push(); }
 setInterval(() => {
   if (!isHost || !H) return;
   const el = (Date.now() - H.t0) / 1000;
@@ -240,7 +255,7 @@ function viewFor(pid) {
     meaning: q && hl >= 1 ? q[3] : null, firsts: H.cur && hl >= 2 ? H.cur.words.map(w => Array.from(w)[0]) : null,
     answer: H.ph === "rev" || H.ph === "end" ? q && q[2] : null, meaningR: H.ph === "rev" ? q[3] : null,
     ok: !!(me && me.ok), gain: me ? me.gain : 0,
-    players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, ok: p.ok, on: p.on, gain: p.gain })),
+    evt: H.evt, players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, ok: p.ok, on: p.on, gain: p.gain, prog: p.prog || 0, streak: p.streak || 0, place: p.place || 0, prev: p.prevRank || 0, wrong: p.wrong || 0 })),
   };
 }
 function sendTo(p, m) { if (p.id === myId) return onMsg(m); if (p.conn && p.conn.open) try { p.conn.send(m); } catch (e) {} }
@@ -250,7 +265,7 @@ setInterval(() => { if (isHost && H && H.ph !== "lobby") push(); }, 2000);
 // ══════════ HIỂN THỊ (mọi người) ══════════
 let lastQi = -2, deadline = 0, lastPh = "";
 function onMsg(m) {
-  if (m.t === "wrong") { const a = $("#answerArea"); a.classList.remove("bad"); void a.offsetWidth; a.classList.add("bad"); $("#status").textContent = "Chưa đúng, sửa lại rồi gửi nhé!"; $("#status").className = "status"; sfx(160, 0.25, "square"); return; }
+  if (m.t === "wrong") { const a = $("#answerArea"); a.classList.remove("bad"); void a.offsetWidth; a.classList.add("bad"); $("#status").textContent = "Chưa đúng! −10 điểm. Sửa lại rồi gửi nhé."; $("#status").className = "status"; sfx(160, 0.25, "square"); return; }
   if (m.t === "v") { V = m.v; myId = V.me; render(); }
   if (m.t === "lobby") { lobbyList = m.list; renderLobbyList(); }
 }
@@ -276,9 +291,15 @@ function render() {
   $("#answerArea").hidden = rev;
   if (V.ok && !rev) { $("#answerArea").classList.add("good"); $("#status").textContent = "Chính xác! +" + V.gain + " điểm · chờ người khác…"; $("#status").className = "status ok"; }
   renderAnswer();
-  $("#board").innerHTML = V.players.slice().sort((a, b) => b.score - a.score).map(p => `<span class="chip${p.ok ? " ok" : ""}${p.on ? "" : " off"}"><span class="av">${initials(p.name)}</span>${esc(p.name)}${p.id === V.me ? " (bạn)" : ""} · ${p.score}${p.ok && rev ? " (+" + p.gain + ")" : p.ok ? " ✓" : ""}</span>`).join("");
+  if (V.evt && V.evt.n !== lastEvt) { lastEvt = V.evt.n; if (V.evt.id !== V.me) { toast(V.evt.txt); sfx(990, 0.08); } }
+  const arr = V.players.slice().sort((a, b) => b.score - a.score);
+  $("#board").innerHTML = arr.map((p, i) => {
+    const r = i + 1, mv = rev && p.prev ? p.prev - r : 0;
+    const right = p.ok ? (rev ? "+" + p.gain : (p.place === 1 ? "🥇" : p.place === 2 ? "🥈" : p.place === 3 ? "🥉" : "✓")) : (p.wrong ? "✗" + p.wrong : "");
+    return `<div class="pr${p.ok ? " ok" : ""}${p.on ? "" : " off"}${p.id === V.me ? " me" : ""}"><span class="rk">${r}</span><span class="av">${initials(p.name)}</span><span class="nm">${esc(p.name)}${p.streak >= 2 ? ` <span class="fire">🔥${p.streak}</span>` : ""}${mv > 0 ? ' <span class="up">▲' + mv + "</span>" : mv < 0 ? ' <span class="dn">▼' + (-mv) + "</span>" : ""}<span class="bar"><i style="width:${Math.round((p.ok ? 1 : p.prog) * 100)}%"></i></span></span><span class="rt">${right}</span><b>${p.score}</b></div>`;
+  }).join("");
 }
-let typed = "";
+let typed = "", tyT = 0, lastEvt = 0;
 function renderAnswer() {
   if (!V || !V.pat) return;
   const chars = Array.from(typed.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
@@ -298,6 +319,8 @@ $("#typ").addEventListener("input", e => {
   let n = 0, out = ""; for (const c of chars) { if (/\s/.test(c)) { out += c; continue; } if (n >= total()) break; out += c; n++; }
   if (out !== e.target.value) e.target.value = out;
   typed = out; $("#status").textContent = ""; renderAnswer();
+  const prog = letters(typed).length / Math.max(1, total());
+  if (isHost) hostTyping(myId, prog); else if (conn && conn.open) { clearTimeout(tyT); tyT = setTimeout(() => conn.send({ t: "ty", n: prog }), 120); }
 });
 $("#typ").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
 $("#slotsWrap").addEventListener("click", () => $("#typ").focus());
@@ -367,6 +390,7 @@ $("#bHost").onclick = () => {
         }
         c.send({ t: "v", v: viewFor(p.id) }); push();
       }
+      if (d.t === "ty") { const p = H.players.find(x => x.conn === c); if (p) hostTyping(p.id, d.n); }
       if (d.t === "ans") { const p = H.players.find(x => x.conn === c); if (p) hostAnswer(p.id, d.ans); }
     });
     c.on("close", () => {
