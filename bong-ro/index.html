@@ -85,6 +85,7 @@ button{font-family:inherit;cursor:pointer}
 .pc .nm{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc .ovr{font-size:22px;font-weight:800;color:var(--gold);grid-row:span 2;text-align:center;line-height:1}.pc .ovr small{display:block;font-size:10px;color:var(--mute)}
 .pc .st{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11.5px;color:var(--mute)}.pc .st b{color:#fff}
+.pc .bars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;font-size:10.5px;color:var(--mute)}.pc .bars span{display:flex;flex-direction:column;gap:2px;min-width:0}.pc .bars em{font-style:normal;font-weight:700}.pc .bars i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.pc .bars u{display:block;height:100%}.pc .bars b{color:#fff;font-size:12px;line-height:1}
 .pc .tag{grid-column:2/4;font-size:11.5px;color:#ffd27a}
 .bdg{display:inline-block;padding:0 6px;border-radius:6px;font-size:10.5px;font-weight:800;margin-right:3px;color:#1c1440}
 .t1{background:#d99a6c}.t2{background:#cfd6e0}.t3{background:#ffd34d}.t4{background:linear-gradient(90deg,#b88cff,#ff8ad8)}
@@ -298,11 +299,32 @@ const RAW = [
   ["Lư Đá Tảng", 50, "thach", "C", 2.18, 60, 76, 90, 62, 90, 95, 56, 89, "wall:3,reb:4", "#111", "#8a5a3c", "Tảng đá dưới rổ"],
   ["Ma Hạt Bụi", 22, "thach", "PG", 1.80, 88, 82, 50, 96, 80, 44, 92, 86, "speed:3,thief:2", "#2b1a0f", "#f1c9a3", "Chạy như gió"],
 ];
-const DB = RAW.map((r, i) => ({ id: "p" + i, n: r[0], num: r[1], t: r[2], pos: r[3], h: r[4], s: { t3: r[5], m: r[6], d: r[7], sp: r[8], df: r[9], rb: r[10], ha: r[11] }, o: r[12],
-  bd: Object.fromEntries(r[13].split(",").map(x => x.split(":")).map(([k, v]) => [k, +v])), hair: r[14], skin: r[15], tag: r[16], col: TM[r[2]].c, band: "#ffffff" }));
-const DBM = Object.fromEntries(DB.map(p => [p.id, p]));
-const ALLSTAR = { D: [], T: [] };
-for (const c of ["D", "T"]) ALLSTAR[c] = DB.filter(p => TM[p.t].conf === (c === "D" ? "Đ" : "T")).sort((a, b) => b.o - a.o).slice(0, 12);
+// Ngoại hình, thể hình, chỉ số: sinh ngẫu nhiên có hạt giống (giữ cố định trên máy, đổi bằng nút 🎲)
+const SKINS = ["#f6d7bd", "#f0c8a6", "#e8b98f", "#dca777", "#c98d62", "#a26a43", "#8a5a3c", "#6e4428", "#553420"];
+const HAIRC = ["#111111", "#1e1a17", "#3a2414", "#5a3a1c", "#8a5a2b", "#c99a55", "#e8c88f", "#b03a2e", "#d8d8d8"];
+const HSTY = ["short", "afro", "buzz", "bald", "mohawk", "bun", "spiky", "short", "buzz"];
+const BANDC = ["#ffffff", "#111111", "#ff3b3b", "#ffd23b", "#38d17a", "#3b82f6", "#ff7ad9"];
+const SHOEC = ["#ffffff", "#111111", "#ff3b3b", "#ffd23b", "#38d17a", "#3b82f6", "#ff8a1a", "#b98cff"];
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let SEED = store.get("ss27_seed"); if (!SEED) { SEED = (Math.random() * 1e9) | 0; store.set("ss27_seed", SEED); }
+const DB = [], DBM = {}, ALLSTAR = { D: [], T: [] };
+function buildDB(seed) {
+  DB.length = 0; for (const k in DBM) delete DBM[k];
+  RAW.forEach((r, i) => {
+    const R = rng(seed * 131 + i * 7919 + 17), pick = a => a[(R() * a.length) | 0], j = (v, amp) => clamp(Math.round(v + (R() - 0.5) * 2 * amp), 40, 99);
+    const base = { t3: r[5], m: r[6], d: r[7], sp: r[8], df: r[9], rb: r[10], ha: r[11] }, st = {};
+    for (const k in base) st[k] = j(base[k], base[k] >= 94 ? 3 : 5);
+    const delta = Object.keys(base).reduce((a, k) => a + st[k] - base[k], 0) / 7;
+    const big = r[3] === "C" || r[3] === "PF", t = TM[r[2]];
+    DB.push({ id: "p" + i, n: r[0], num: r[1], t: r[2], pos: r[3], h: Math.round((r[4] + (R() - 0.5) * 0.06) * 100) / 100, s: st, o: clamp(Math.round(r[12] + delta * 0.8), 60, 99),
+      bd: Object.fromEntries(r[13].split(",").map(x => x.split(":")).map(([k, v]) => [k, +v])), tag: r[16], col: t.c,
+      skin: pick(SKINS), hair: pick(HAIRC), hs: pick(HSTY), band: R() < 0.6 ? (R() < 0.5 ? t.c : pick(BANDC)) : "", sh: pick(SHOEC),
+      bw: Math.round((big ? 1.02 + R() * 0.14 : 0.88 + R() * 0.16) * 100) / 100, br: R() < 0.3 ? 1 : 0, sl: R() < 0.25 ? pick(["#ffffff", "#111111", t.c]) : "" });
+  });
+  for (const p of DB) DBM[p.id] = p;
+  for (const c of ["D", "T"]) ALLSTAR[c] = DB.filter(p => TM[p.t].conf === (c === "D" ? "Đ" : "T")).sort((a, b) => b.o - a.o).slice(0, 12);
+}
+buildDB(SEED);
 
 // ═════════════════ MyCAREER (lưu trên máy) ═════════════════
 let CAR = store.get("ss27_career");
@@ -310,7 +332,7 @@ const CAR_ATTR = [["t3", "Ném 3 điểm"], ["m", "Ném tầm trung"], ["d", "Ú
 const BADGE_COST = [0, 1500, 4000, 9000, 20000];
 const attrCost = v => 150 + Math.max(0, v - 55) * 45;
 function careerOVR(c) { const s = c.s; return Math.round(clamp((s.t3 * 0.17 + s.m * 0.17 + s.d * 0.14 + s.sp * 0.15 + s.df * 0.15 + s.rb * 0.1 + s.ha * 0.12) * 1.04 + Object.values(c.bd).reduce((a, b) => a + b, 0) * 0.3, 40, 99)); }
-function careerDef() { if (!CAR) return null; return { id: "mc", n: CAR.n, num: CAR.num, t: "mc", pos: "MC", h: CAR.h, s: Object.assign({}, CAR.s), o: careerOVR(CAR), bd: Object.assign({}, CAR.bd), hair: CAR.hair, skin: CAR.skin || "#e8b98f", tag: "Cầu thủ MyCAREER của bạn", col: CAR.col, band: CAR.band }; }
+function careerDef() { if (!CAR) return null; return { id: "mc", n: CAR.n, num: CAR.num, t: "mc", pos: "MC", h: CAR.h, s: Object.assign({}, CAR.s), o: careerOVR(CAR), bd: Object.assign({}, CAR.bd), hair: CAR.hair, skin: CAR.skin || "#e8b98f", tag: "Cầu thủ MyCAREER của bạn", col: CAR.col, band: CAR.band, hs: CAR.hs || "short", sh: CAR.sh || "#ffffff", bw: CAR.bw || 1, br: CAR.br || 0, sl: "" }; }
 function saveCar() { store.set("ss27_career", CAR); }
 const getDef = id => id === "mc" ? careerDef() : DBM[id];
 
@@ -323,7 +345,8 @@ const is3 = p => Math.abs(p.x) >= CORNER_X || (p.z > -4.89 && dH(p) >= ARC);
 const ST = (d, k) => (d.s[k] || 50) / 100;
 const BD = (d, k) => (d.bd[k] || 0) / 4;
 function greenW(d, three) { return 0.05 + 0.09 * ST(d, three ? "t3" : "m") + 0.05 * BD(d, three ? "sniper" : "mid"); }
-function canDunk(S, i) { const p = S.p[i], d = S.def[i]; return !S.clr && dH(p) < 2.7 && (d.s.d >= 75 || d.bd.poster) && S.mode !== "contest"; }
+const DUNKER = d => d.s.d >= 88 || (d.bd.poster || 0) >= 2;
+function canDunk(S, i) { const p = S.p[i], d = S.def[i]; return !S.clr && dH(p) < 2.7 && DUNKER(d) && S.mode !== "contest"; }
 
 function mkP(x, z) { return { x, z, vx: 0, vz: 0, f: Math.PI, jy: 0, jv: 0, ch: 0, chg: false, cd: 0, bst: 0, stun: 0, pa: 0, pb: 0, pc: 0, sta: 100, dk: null, fall: 0 }; }
 function newState(defs, first, target, mode) {
@@ -369,7 +392,7 @@ function step(S, inp, dt) {
     let ix = clamp(I.x || 0, -1, 1), iz = clamp(I.z || 0, -1, 1);
     const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
     const low = p.sta < 25 ? 0.82 : 1;
-    const sp = SPEED * (0.8 + 0.3 * ST(d, "sp")) * low * (p.bst > 0 ? 1.45 + 0.25 * BD(d, "speed") : 1) * (p.chg ? 0.2 : 1) * (p.stun > 0 ? 0.35 : 1) * (p.fall > 0 ? 0 : 1) * (holder ? 0.93 : 1) * (p.jy > 0 ? 0.6 : 1);
+    const sp = SPEED * (0.8 + 0.3 * ST(d, "sp")) * low * (p.bst > 0 ? 1.3 + 0.35 * ST(d, "ha") + 0.2 * BD(d, "speed") : 1) * (p.chg ? 0.2 : 1) * (p.stun > 0 ? 0.35 : 1) * (p.fall > 0 ? 0 : 1) * (holder ? 0.93 : 1) * (p.jy > 0 ? 0.6 : 1);
     const k = Math.min(1, dt * 11);
     p.vx += (ix * sp - p.vx) * k; p.vz += (iz * sp - p.vz) * k;
     p.x = clamp(p.x + p.vx * dt, -CW + 0.3, CW - 0.3); p.z = clamp(p.z + p.vz * dt, ZMIN + 0.3, ZMAX - 0.2);
@@ -387,17 +410,17 @@ function step(S, inp, dt) {
       if (p.chg) { p.ch = Math.min(1.15, p.ch + dt / 0.8); if (!I.a) shoot(S, i); }
     } else {
       p.chg = false; p.ch = 0;
-      if (aPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0) { p.jv = 6.2 + 0.8 * (d.h - 1.95); drain(S, p, 6); }
+      if (aPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0) { p.jv = 5.4 + 1.1 * ST(d, "df") + 0.8 * (d.h - 1.95); drain(S, p, 6); }
     }
     // NHẢY
-    if (cPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0 && !holder) { p.jv = 6.6 + 0.8 * (d.h - 1.95); drain(S, p, 6); }
+    if (cPress && p.jy === 0 && p.stun <= 0 && p.fall <= 0 && !holder) { p.jv = 5.6 + 1.2 * ST(d, "df") + 0.8 * (d.h - 1.95); drain(S, p, 6); }
     if (cPress && holder && canDunk(S, i) && S.ph === "play") { startDunk(S, i); continue; }
     // LỪA / CƯỚP
     if (bPress && p.cd <= 0 && p.fall <= 0) {
       if (holder) {
         p.bst = 0.42; p.cd = 1.5; drain(S, p, 10); fx(S, "dribble");
         const dd = Math.hypot(q.x - p.x, q.z - p.z);
-        if (dd < 1.35 && q.fall <= 0 && Math.random() < 0.12 + 0.22 * ST(d, "ha") + 0.3 * BD(d, "ankle") - 0.1 * ST(qd, "df")) { q.fall = 1.0; q.stun = 1.1; say(S, "Lắc gãy cổ chân! 🔥"); fx(S, "cheer"); }
+        if (dd < 1.35 && q.fall <= 0 && Math.random() < 0.04 + 0.2 * ST(d, "ha") + 0.25 * BD(d, "ankle") - 0.1 * ST(qd, "df")) { q.fall = 1.0; q.stun = 1.1; say(S, "Lắc gãy cổ chân! 🔥"); fx(S, "cheer"); }
       } else if (b.st === "held" && b.h === 1 - i) {
         p.cd = 0.9;
         const dd = Math.hypot(q.x - p.x, q.z - p.z);
@@ -568,7 +591,7 @@ function botInput(S, i, B, dt) {
     const qd = Math.hypot(q.x - p.x, q.z - p.z), open = qd > 1.9 || dH(q) > dH(p) + 0.4 || q.fall > 0;
     if (p.chg) { out.a = B.a = p.ch < B.aim; return out; }
     if (S.clr) { const dd = dH(p) || 1; go(HOOP.x + (p.x - HOOP.x) / dd * 7.4, Math.max(-5, HOOP.z + (p.z - HOOP.z) / dd * 7.4)); return out; }
-    const dunker = d.s.d >= 80;
+    const dunker = DUNKER(d);
     if (!B.tgt || B.tt > 4) { B.tgt = SPOTS[(Math.random() * SPOTS.length) | 0]; B.tt = 0; if (Math.random() < (dunker ? 0.4 : 0.22)) B.tgt = [HOOP.x + (Math.random() - 0.5), HOOP.z + 1.3]; if (d.s.t3 >= 90 && Math.random() < 0.4) B.tgt = SPOTS[[0, 1, 2, 3, 4][(Math.random() * 5) | 0]]; }
     const dd = go(B.tgt[0], B.tgt[1]);
     if (qd < 1.3 && Math.random() < dt * 0.7) out.bc = ++B.bc;
@@ -761,22 +784,32 @@ function chibi(def) {
   const jt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = def.col; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.font = "800 70px 'Baloo 2', sans-serif"; c.textAlign = "center"; c.fillText(String(def.num), w * 0.25, 90); c.fillText(String(def.num), w * 0.75, 90); });
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.62, 16), new THREE.MeshLambertMaterial({ map: jt })); torso.position.y = 0.98; body.add(torso);
   const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.36, 0.26, 16), M(new THREE.Color(def.col).multiplyScalar(0.6))); shorts.position.y = 0.6; body.add(shorts);
-  const skinM = M(def.skin), shoeM = M(0xffffff), sockM = M(def.col);
+  const skinM = M(def.skin), shoeM = M(def.sh || "#ffffff"), sockM = M(def.col);
   const leg = s => { const l = new THREE.Group(); l.position.set(s * 0.15, 0.5, 0); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.42, 8), skinM); m.position.y = -0.2; l.add(m); const so = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.1, 8), sockM); so.position.y = -0.36; l.add(so); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.3), shoeM); sh.position.set(0, -0.44, 0.05); l.add(sh); body.add(l); return l; };
-  const arm = s => { const a = new THREE.Group(); a.position.set(s * 0.38, 1.22, 0); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), skinM); m.position.y = -0.24; a.add(m); body.add(a); return a; };
+  const arm = s => { const a = new THREE.Group(); a.position.set(s * 0.38, 1.22, 0); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), skinM); m.position.y = -0.24; a.add(m); if (def.sl && s > 0) { const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.34, 8), M(def.sl)); sl.position.y = -0.3; a.add(sl); } body.add(a); return a; };
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), skinM); head.position.y = 1.62; body.add(head);
-  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.375, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M(def.hair)); hairM.position.y = 1.65; hairM.rotation.x = -0.25; body.add(hairM);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.045, 6, 24), M(def.band || "#ffffff")); band.rotation.x = Math.PI / 2 - 0.12; band.position.y = 1.72; body.add(band);
+  const hM = M(def.hair), hs = def.hs || "short";
+  const cap = (r, th) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI * th), hM); m.position.y = 1.65; m.rotation.x = -0.25; body.add(m); return m; };
+  let bandR = 0.35;
+  if (hs === "short" || hs === "bun" || hs === "spiky") cap(0.375, 0.55);
+  if (hs === "buzz") cap(0.364, 0.5);
+  if (hs === "afro") { const m = new THREE.Mesh(new THREE.SphereGeometry(0.47, 18, 14), hM); m.scale.set(1, 0.82, 1); m.position.set(0, 1.78, -0.05); body.add(m); bandR = 0.4; }
+  if (hs === "mohawk") { const m = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.62), hM); m.position.set(0, 1.96, -0.04); body.add(m); }
+  if (hs === "bun") { const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), hM); m.position.set(0, 1.98, -0.2); body.add(m); }
+  if (hs === "spiky") for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), hM); const a = k / 6 * Math.PI * 2; m.position.set(Math.cos(a) * 0.18, 1.98, Math.sin(a) * 0.18 - 0.05); m.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); body.add(m); }
+  if (def.band) { const band = new THREE.Mesh(new THREE.TorusGeometry(bandR, 0.045, 6, 24), M(def.band)); band.rotation.x = Math.PI / 2 - 0.12; band.position.y = 1.72; body.add(band); }
+  if (def.br) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), hM); m.position.set(0, 1.6, 0.12); body.add(m); }
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), M(0x1a1a2a)); e.position.set(s * 0.13, 1.64, 0.32); body.add(e); }
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), M(0xff9a9a)); e.scale.set(1.3, 0.7, 0.5); e.position.set(s * 0.21, 1.55, 0.3); body.add(e); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28), new THREE.MeshBasicMaterial({ color: def.col, transparent: true, opacity: 0.8, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; g.add(ring);
-  const sc = 1.22 * (0.82 + 0.18 * (def.h / 1.95)); body.scale.set(1.22, sc, 1.22);
-  return { g, body, lL: leg(-1), lR: leg(1), aL: arm(-1), aR: arm(1), sh: blob(0.45, 0.28), ring, ph: 0, lx: 0, lz: 0, key: def.id + ":" + def.num + def.col + def.h, sc };
+  const sc = 1.22 * (0.82 + 0.18 * (def.h / 1.95)), bw = 1.22 * (def.bw || 1); body.scale.set(bw, sc, bw);
+  return { g, body, lL: leg(-1), lR: leg(1), aL: arm(-1), aR: arm(1), sh: blob(0.45, 0.28), ring, ph: 0, lx: 0, lz: 0, key: mkey(def), sc };
 }
+function mkey(d) { return [d.id, d.num, d.col, d.h, d.hs, d.hair, d.skin, d.band, d.sh, d.bw, d.br, d.sl].join("|"); }
 function disposeChibi(m) { scene.remove(m.g); scene.remove(m.sh); }
 const P3 = [null, null];
-function ensureModels(defs) { for (let i = 0; i < 2; i++) { const d = defs[i], key = d.id + ":" + d.num + d.col + d.h; if (!P3[i] || P3[i].key !== key) { if (P3[i]) disposeChibi(P3[i]); P3[i] = chibi(d); } } }
+function ensureModels(defs) { for (let i = 0; i < 2; i++) { const d = defs[i], key = mkey(d); if (!P3[i] || P3[i].key !== key) { if (P3[i]) disposeChibi(P3[i]); P3[i] = chibi(d); } } }
 const meMark = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffe14d })); meMark.rotation.x = Math.PI; scene.add(meMark);
 
 let camMode = store.get("ss27_cam") || "diag", shake = 0;
@@ -941,7 +974,7 @@ function cardHtml(d, sel) {
   return `<button class="pc${sel ? " sel" : ""}" data-id="${d.id}"><div class="av" style="${avCss(d)}">${initials(d.n)}</div>
   <div class="nm">${esc(d.n)} <span style="color:var(--mute);font-weight:700">#${d.num} · ${d.pos} · ${d.h.toFixed(2)}m</span></div>
   <div class="ovr">${d.o}<small>OVR</small></div>
-  <div class="st"><span>3PT <b>${d.s.t3}</b></span><span>Úp rổ <b>${d.s.d}</b></span><span>Tốc độ <b>${d.s.sp}</b></span><span>Phòng thủ <b>${d.s.df}</b></span></div>
+  <div class="bars">${[["3PT", d.s.t3], ["DUNK", d.s.d], ["SPD", d.s.sp], ["HDL", d.s.ha], ["DEF", d.s.df]].map(([k, v]) => `<span><em>${k}</em><i><u style="width:${v}%;background:${v >= 90 ? "#45e06a" : v >= 80 ? "#ffd04d" : "#ff8a5c"}"></u></i><b>${v}</b></span>`).join("")}</div>
   <div class="tag">${esc(d.tag)} ${bdgHtml(d)}</div></button>`;
 }
 function matchQ(d, q) { if (!q) return true; const s = (d.n + " " + teamName(d) + " " + d.pos + " " + d.tag + " " + Object.keys(d.bd).map(k => BADGES[k][0]).join(" ") + " #" + d.num).toLowerCase(); return q.split(/\s+/).every(w => s.includes(w)); }
@@ -949,6 +982,7 @@ function renderPick() {
   document.querySelectorAll("#pickTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === pickTab));
   const q = $("#pickQ").value.trim().toLowerCase(), cur = pickFor === "op" ? opPick : myPick;
   let h = "";
+  if (pickTab !== "mc") h += `<button class="big g" id="bReroll" style="margin:0 0 8px;height:42px;font-size:15px">🎲 Tạo ngẫu nhiên lại ngoại hình &amp; chỉ số</button>`;
   if (pickFor === "op") h += `<button class="pc${opPick === "rand" ? " sel" : ""}" data-id="rand"><div class="av" style="background:#444">?</div><div class="nm">Ngẫu nhiên</div><div class="ovr">–</div><div class="st">Máy tự chọn đối thủ</div></button>`;
   if (pickTab === "as") {
     for (const [c, nm, col] of [["D", "TEAM ĐÔNG", "#ff7a1a"], ["T", "TEAM TÂY", "#2f6dff"]]) {
@@ -965,6 +999,7 @@ function renderPick() {
   if (!h) h = `<div class="note">Không tìm thấy cầu thủ nào khớp "${esc(q)}".</div>`;
   $("#pickList").innerHTML = h;
   const gc = $("#bGoCar"); if (gc) gc.onclick = () => { show("#ovPick", 0); openCareer(); };
+  const rr = $("#bReroll"); if (rr) rr.onclick = () => { SEED = (Math.random() * 1e9) | 0; store.set("ss27_seed", SEED); buildDB(SEED); renderPick(); refreshMenu(); toast("Đã tạo lại giải đấu 🎲"); };
 }
 $("#pickTabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; pickTab = b.dataset.t; renderPick(); });
 $("#pickQ").addEventListener("input", renderPick);
@@ -1112,7 +1147,7 @@ function hud(V) {
   const vis = V.mode === "contest" ? "hidden" : "visible"; setP("#who1", "visibility", vis); setP("#av1", "visibility", vis);
   const c = Math.max(0, Math.ceil(V.clk)); setT("#clk", V.adm && V.adm.noclk && V.mode !== "contest" ? "∞" : String(c)); setC("#clk", "low", c <= 5);
   const mine = V.b.st === "held" && V.b.h === me, def = V.b.st === "held" && V.b.h !== me && V.mode !== "contest";
-  const dunk = mine && V.mode !== "contest" && !V.clr && Math.hypot(V.p[me].x - HOOP.x, V.p[me].z - HOOP.z) < 2.7 && (D[me].s.d >= 75 || D[me].bd.poster);
+  const dunk = mine && V.mode !== "contest" && !V.clr && Math.hypot(V.p[me].x - HOOP.x, V.p[me].z - HOOP.z) < 2.7 && DUNKER(D[me]);
   setT("#bA", dunk ? "ÚP RỔ" : mine ? "NÉM" : def ? "CHẶN" : "NHẢY");
   setT("#bB", mine ? "LỪA" : "CƯỚP"); setC("#bB", "off", (!mine && !def) || V.mode === "contest");
   setC("#bC", "off", V.mode === "contest" || mine && !dunk);
@@ -1173,7 +1208,7 @@ function cleanDef(x) {
   for (const k of Object.keys(BADGES)) if (x.bd && x.bd[k]) bd[k] = clamp(x.bd[k] | 0, 0, 4);
   const col = /^#[0-9a-f]{6}$/i.test(x.col) ? x.col : "#888888", hc = c => /^#[0-9a-f]{3,6}$/i.test(c) ? c : "#111111";
   return { id: String(x.id || "x").slice(0, 8), n: String(x.n || "Cầu thủ").slice(0, 16), num: clamp(x.num | 0, 0, 99), t: TM[x.t] ? x.t : "mc", pos: String(x.pos || "").slice(0, 3), h: clamp(+x.h || 1.95, 1.7, 2.3),
-    s: { t3: n(s.t3), m: n(s.m), d: n(s.d), sp: n(s.sp), df: n(s.df), rb: n(s.rb), ha: n(s.ha) }, o: clamp(x.o | 0, 30, 99), bd, hair: hc(x.hair), skin: hc(x.skin), tag: "", col, band: hc(x.band) };
+    s: { t3: n(s.t3), m: n(s.m), d: n(s.d), sp: n(s.sp), df: n(s.df), rb: n(s.rb), ha: n(s.ha) }, o: clamp(x.o | 0, 30, 99), bd, hair: hc(x.hair), skin: hc(x.skin), tag: "", col, band: x.band ? hc(x.band) : "", hs: HSTY.includes(x.hs) ? x.hs : "short", sh: hc(x.sh || "#ffffff"), bw: clamp(+x.bw || 1, 0.8, 1.2), br: x.br ? 1 : 0, sl: x.sl ? hc(x.sl) : "" };
 }
 function sendSetup() { try { conn && conn.open && conn.send({ t: "d", d: S.def }); } catch (e) {} }
 function hostRoom() {
