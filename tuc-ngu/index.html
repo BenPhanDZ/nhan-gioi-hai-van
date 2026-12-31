@@ -52,7 +52,14 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .hints{display:flex;flex-direction:column;gap:6px;margin-top:10px;text-align:left}
 .hint{font-size:14.5px;background:var(--paper);border-radius:10px;padding:5px 10px;border-left:5px solid var(--gold)}
 .hint.lock{color:var(--mute);border-left-color:var(--line)}
-.slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:44px}
+.slots{position:relative;display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;min-height:44px;cursor:text}
+.wd{display:flex;gap:3px}
+.bx{width:30px;height:40px;border:2px solid var(--ink);border-radius:7px;background:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;text-transform:lowercase}
+.bx.h{color:#c9a46a}
+.bx.cur{box-shadow:0 0 0 3px #f4b63f}
+.ans.good .bx{background:#c8f0c4}
+#typ{position:absolute;inset:0;opacity:0;font-size:16px;width:100%;border:0;background:transparent;color:transparent;caret-color:transparent}
+@media (max-width:380px){.bx{width:25px;height:35px;font-size:17px}}
 .slot{min-width:46px;height:40px;border-bottom:3px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:18px;padding:0 6px;border-radius:4px}
 .slot.f{background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
 .slot.fix{background:#fde7b5}
@@ -117,10 +124,10 @@ button{font-family:inherit;cursor:pointer;color:inherit}
     <div class="hints" id="qHints"></div>
   </div>
   <div id="answerArea" class="ans">
-    <div class="slots" id="slots"></div>
+    <div class="slots" id="slotsWrap"><div class="slots" id="slots"></div><input id="typ" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Gõ câu trả lời"></div>
     <div class="status" id="status"></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="ctl" style="margin-top:8px"><button id="bBack">⌫ Xoá chữ</button><button id="bClear">Xoá hết</button></div>
+    <div class="ctl" style="margin-top:8px"><button id="bSend" style="background:#f4b63f">Gửi đáp án</button><button id="bClear">Xoá hết</button></div>
+    <div class="note" style="text-align:center;margin:4px 0 0">Chạm vào các ô để gõ. Gõ có dấu hay không dấu đều được.</div>
   </div>
   <div class="reveal" id="reveal" hidden></div>
   <div class="board" id="board"></div>
@@ -176,6 +183,7 @@ const BANK = [
 ];
 const strip = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 const wordsOf = s => s.toLowerCase().replace(/[.,!?;]/g, "").split(/\s+/).filter(Boolean);
+const letters = t => strip(String(t).normalize("NFC").toLowerCase()).replace(/[^a-z0-9]/g, "");
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // ══════════ TIỆN ÍCH ══════════
@@ -201,8 +209,7 @@ function nextQ() {
   H.qi++;
   if (H.qi >= H.order.length) { H.ph = "end"; H.left = 0; return push(); }
   const q = BANK[H.order[H.qi]], words = wordsOf(q[2]);
-  const pool = new Set(words), decoys = shuffle(BANK.flatMap(b => wordsOf(b[2])).filter(w => !pool.has(w))).filter((w, i, a) => a.indexOf(w) === i).slice(0, words.length > 8 ? 4 : 3);
-  H.cur = { q, words, tiles: shuffle(words.concat(decoys)) };
+  H.cur = { q, words, key: letters(q[2]) };
   H.ph = "q"; H.t0 = Date.now(); H.solved = 0;
   for (const p of H.players) { p.ok = false; p.gain = 0; }
   push();
@@ -210,7 +217,7 @@ function nextQ() {
 function hostAnswer(pid, ans) {
   if (!H || H.ph !== "q") return;
   const p = H.players.find(x => x.id === pid); if (!p || p.ok) return;
-  if (!Array.isArray(ans) || ans.join(" ") !== H.cur.words.join(" ")) { sendTo(p, { t: "wrong" }); return; }
+  if (typeof ans !== "string" || letters(ans.slice(0, 200)) !== H.cur.key) { sendTo(p, { t: "wrong" }); return; }
   const el = (Date.now() - H.t0) / 1000, frac = Math.max(0, 1 - el / H.secs);
   p.gain = 50 + Math.round(frac * 100) + (H.solved === 0 ? 20 : 0); p.score += p.gain; p.ok = true; H.solved++;
   push();
@@ -229,8 +236,8 @@ function viewFor(pid) {
   return {
     ph: H.ph, me: pid, qi: H.qi, n: H.order ? H.order.length : 0, secs: H.secs || 60,
     left: H.ph === "q" ? Math.max(0, H.secs - el) * 1000 : H.ph === "rev" ? Math.max(0, 6 - el) * 1000 : 0,
-    cat: q && q[0], pic: q && q[1], len: H.cur ? H.cur.words.length : 0, tiles: H.cur && H.cur.tiles,
-    meaning: q && hl >= 1 ? q[3] : null, first: H.cur && hl >= 2 ? H.cur.words[0] : null,
+    cat: q && q[0], pic: q && q[1], len: H.cur ? H.cur.words.length : 0, pat: H.cur && H.cur.words.map(w => Array.from(w).length),
+    meaning: q && hl >= 1 ? q[3] : null, firsts: H.cur && hl >= 2 ? H.cur.words.map(w => Array.from(w)[0]) : null,
     answer: H.ph === "rev" || H.ph === "end" ? q && q[2] : null, meaningR: H.ph === "rev" ? q[3] : null,
     ok: !!(me && me.ok), gain: me ? me.gain : 0,
     players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, ok: p.ok, on: p.on, gain: p.gain })),
@@ -241,9 +248,9 @@ function push() { if (!H) return; for (const p of H.players) sendTo(p, { t: "v",
 setInterval(() => { if (isHost && H && H.ph !== "lobby") push(); }, 2000);
 
 // ══════════ HIỂN THỊ (mọi người) ══════════
-let pick = [], lastQi = -2, deadline = 0, lastPh = "";
+let lastQi = -2, deadline = 0, lastPh = "";
 function onMsg(m) {
-  if (m.t === "wrong") { const a = $("#answerArea"); a.classList.remove("bad"); void a.offsetWidth; a.classList.add("bad"); $("#status").textContent = "Chưa đúng, xếp lại nhé!"; $("#status").className = "status"; sfx(160, 0.25, "square"); return; }
+  if (m.t === "wrong") { const a = $("#answerArea"); a.classList.remove("bad"); void a.offsetWidth; a.classList.add("bad"); $("#status").textContent = "Chưa đúng, sửa lại rồi gửi nhé!"; $("#status").className = "status"; sfx(160, 0.25, "square"); return; }
   if (m.t === "v") { V = m.v; myId = V.me; render(); }
   if (m.t === "lobby") { lobbyList = m.list; renderLobbyList(); }
 }
@@ -252,14 +259,14 @@ function render() {
   if (V.ph === "end") return renderEnd();
   if ($("#game").hidden) screen("#game");
   deadline = Date.now() + V.left;
-  if (V.qi !== lastQi) { lastQi = V.qi; pick = []; $("#answerArea").className = "ans"; $("#status").textContent = ""; }
+  if (V.qi !== lastQi) { lastQi = V.qi; typed = ""; $("#typ").value = ""; if (matchMedia("(pointer:fine)").matches) setTimeout(() => $("#typ").focus(), 50); $("#answerArea").className = "ans"; $("#status").textContent = ""; }
   $("#qCat").textContent = V.cat; $("#qNum").textContent = (V.qi + 1) + "/" + V.n;
   const picHtml = V.pic.split("|").map(g => `<span class="g${/^[·=>➡️]+$/.test(g) ? " d" : ""}">${esc(g)}</span>`).join("");
   if ($("#qPic").dataset.k !== V.pic) { $("#qPic").innerHTML = picHtml; $("#qPic").dataset.k = V.pic; }
   $("#qHints").innerHTML =
-    `<div class="hint">🔤 Câu có <b>${V.len}</b> chữ</div>` +
+    `<div class="hint">🔤 Câu có <b>${V.len}</b> chữ, mỗi ô là một chữ cái</div>` +
     (V.meaning ? `<div class="hint">💡 Ý nghĩa: ${esc(V.meaning)}</div>` : `<div class="hint lock">🔒 Gợi ý ý nghĩa sẽ mở ở giây thứ ${Math.round(V.secs / 3)}</div>`) +
-    (V.first ? `<div class="hint">🅰️ Chữ đầu tiên: <b>${esc(V.first)}</b></div>` : `<div class="hint lock">🔒 Gợi ý chữ đầu sẽ mở ở giây thứ ${Math.round(V.secs * 2 / 3)}</div>`);
+    (V.firsts ? `<div class="hint">🅰️ Chữ cái đầu mỗi từ: <b>${esc(V.firsts.join(" "))}</b></div>` : `<div class="hint lock">🔒 Gợi ý chữ cái đầu sẽ mở ở giây thứ ${Math.round(V.secs * 2 / 3)}</div>`);
   const me = V.players.find(p => p.id === V.me);
   $("#pScore").textContent = (me ? me.score : 0) + " điểm";
   const rev = V.ph === "rev";
@@ -271,26 +278,36 @@ function render() {
   renderAnswer();
   $("#board").innerHTML = V.players.slice().sort((a, b) => b.score - a.score).map(p => `<span class="chip${p.ok ? " ok" : ""}${p.on ? "" : " off"}"><span class="av">${initials(p.name)}</span>${esc(p.name)}${p.id === V.me ? " (bạn)" : ""} · ${p.score}${p.ok && rev ? " (+" + p.gain + ")" : p.ok ? " ✓" : ""}</span>`).join("");
 }
+let typed = "";
 function renderAnswer() {
-  if (!V || !V.tiles) return;
-  // khi có gợi ý chữ đầu, ô đầu cố định
-  const fixed = V.first && !V.ok ? 1 : 0;
-  if (fixed && pick[0] == null) { const k = V.tiles.findIndex((t, i) => t === V.first && !pick.includes(i)); if (k >= 0) pick = [k].concat(pick.filter(i => i !== k)); }
-  let s = "";
-  for (let i = 0; i < V.len; i++) { const k = pick[i]; s += k != null ? `<button class="slot f${i < fixed ? " fix" : ""}" data-s="${i}">${esc(V.tiles[k])}</button>` : `<span class="slot"></span>`; }
-  $("#slots").innerHTML = s;
-  $("#tiles").innerHTML = V.ok ? "" : V.tiles.map((t, i) => `<button class="tile${pick.includes(i) ? " used" : ""}" data-t="${i}">${esc(t)}</button>`).join("");
+  if (!V || !V.pat) return;
+  const chars = Array.from(typed.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  let k = 0, h = "";
+  V.pat.forEach((n, wi) => {
+    h += '<span class="wd">';
+    for (let j = 0; j < n; j++, k++) { const c = chars[k], hint = !c && j === 0 && V.firsts ? V.firsts[wi] : ""; h += `<span class="bx${hint ? " h" : ""}${k === chars.length && !V.ok ? " cur" : ""}">${esc(c || hint)}</span>`; }
+    h += "</span>";
+  });
+  $("#slots").innerHTML = h;
+  $("#typ").disabled = V.ok || V.ph !== "q"; $("#bSend").disabled = V.ok;
 }
-$("#tiles").addEventListener("click", e => {
-  const b = e.target.closest("[data-t]"); if (!b || !V || V.ok || V.ph !== "q") return;
-  const k = +b.dataset.t; if (pick.includes(k) || pick.length >= V.len) return;
-  pick.push(k); sfx(520 + pick.length * 30, 0.05); $("#status").textContent = ""; renderAnswer();
-  if (pick.length === V.len) submit();
+const total = () => V && V.pat ? V.pat.reduce((a, b) => a + b, 0) : 0;
+$("#typ").addEventListener("input", e => {
+  if (!V || V.ok) return;
+  const chars = Array.from(e.target.value.normalize("NFC").replace(/[^\p{L}\p{N}\s]/gu, ""));
+  let n = 0, out = ""; for (const c of chars) { if (/\s/.test(c)) { out += c; continue; } if (n >= total()) break; out += c; n++; }
+  if (out !== e.target.value) e.target.value = out;
+  typed = out; $("#status").textContent = ""; renderAnswer();
 });
-$("#slots").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b || !V || V.ok) return; const i = +b.dataset.s; if (V.first && i === 0) return; pick.splice(i, 1); renderAnswer(); });
-$("#bBack").onclick = () => { if (V && !V.ok && pick.length > (V.first ? 1 : 0)) { pick.pop(); renderAnswer(); } };
-$("#bClear").onclick = () => { if (V && !V.ok) { pick = V.first ? pick.slice(0, 1) : []; renderAnswer(); } };
-function submit() { const ans = pick.map(k => V.tiles[k]); if (isHost) hostAnswer(myId, ans); else if (conn && conn.open) conn.send({ t: "ans", ans }); }
+$("#typ").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+$("#slotsWrap").addEventListener("click", () => $("#typ").focus());
+$("#bSend").onclick = () => submit();
+$("#bClear").onclick = () => { if (V && !V.ok) { typed = ""; $("#typ").value = ""; renderAnswer(); $("#typ").focus(); } };
+function submit() {
+  if (!V || V.ok || V.ph !== "q") return;
+  if (letters(typed).length < total()) { $("#status").textContent = "Còn thiếu chữ, điền đủ các ô nhé!"; $("#status").className = "status"; return; }
+  if (isHost) hostAnswer(myId, typed); else if (conn && conn.open) conn.send({ t: "ans", ans: typed });
+}
 setInterval(() => { if (!V || V.ph === "end" || V.ph === "lobby") return; const l = Math.max(0, deadline - Date.now()), tot = V.ph === "rev" ? 6000 : V.secs * 1000; $("#tBar").style.width = (l / tot * 100) + "%"; }, 250);
 function renderEnd() {
   screen("#end");
